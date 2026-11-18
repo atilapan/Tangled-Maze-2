@@ -8,13 +8,16 @@ import me.gorgeousone.tangledmaze.event.MazeBuildEvent;
 import me.gorgeousone.tangledmaze.event.MazeUnbuildEvent;
 import me.gorgeousone.tangledmaze.generation.BlockCollection;
 import me.gorgeousone.tangledmaze.generation.MazeMap;
+import me.gorgeousone.tangledmaze.generation.InvalidLayoutException;
 import me.gorgeousone.tangledmaze.generation.generator.FloorGen;
+import me.gorgeousone.tangledmaze.generation.generator.ColumnBlockGen;
 import me.gorgeousone.tangledmaze.generation.generator.RoofBlockGen;
 import me.gorgeousone.tangledmaze.generation.generator.WallBlockGen;
 import me.gorgeousone.tangledmaze.maze.MazeBackup;
 import me.gorgeousone.tangledmaze.maze.MazePart;
 import me.gorgeousone.tangledmaze.maze.MazeSettings;
 import me.gorgeousone.tangledmaze.util.text.TextException;
+import me.gorgeousone.tangledmaze.util.text.Placeholder;
 import org.bukkit.Bukkit;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -41,7 +44,11 @@ public class BuildHandler {
 			throw new TextException(Message.INFO_MAZE_NOT_BUILT);
 		}
 		MazeBackup backup = sessionHandler.backupMaze(maze, settings);
-		backup.createMazeMapIfAbsent(settings);
+		try {
+			backup.createMazeMapIfAbsent(settings);
+		} catch (InvalidLayoutException e) {
+			throw new TextException(Message.ERROR_INVALID_LAYOUT, new Placeholder("reason", e.getMessage()));
+		}
 		MazeMap mazeMap = backup.getMazeMap();
 		
 		createBlockSegments(backup, mazePart, mazeMap, settings, areWallsHollow);
@@ -59,6 +66,11 @@ public class BuildHandler {
 	 * Creates a collection of blocks for the given maze part and stores them in the backup.
 	 */
 	private void createBlockSegments(MazeBackup backup, MazePart mazePart, MazeMap mazeMap, MazeSettings settings, boolean areWallsHollow) {
+		if (mazeMap.hasColumnLayout()) {
+			backup.computeSegmentsIfAbsent(mazePart,
+					part -> ColumnBlockGen.generate(mazeMap, settings, part, areWallsHollow));
+			return;
+		}
 		switch (mazePart) {
 			case WALLS:
 				backup.computeSegmentsIfAbsent(MazePart.WALLS, walls -> WallBlockGen.genWalls(mazeMap, settings, areWallsHollow));

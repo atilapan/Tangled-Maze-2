@@ -7,11 +7,13 @@ import me.gorgeousone.tangledmaze.generation.paving.PathType;
 import me.gorgeousone.tangledmaze.generation.paving.RoomGen;
 import me.gorgeousone.tangledmaze.maze.MazeProperty;
 import me.gorgeousone.tangledmaze.maze.MazeSettings;
+import me.gorgeousone.tangledmaze.maze.MazeType;
 import me.gorgeousone.tangledmaze.util.BlockUtil;
 import me.gorgeousone.tangledmaze.util.Direction;
 import me.gorgeousone.tangledmaze.util.Vec2;
 
 import java.util.AbstractMap;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
@@ -19,6 +21,17 @@ import java.util.Map;
  * A factory class to create the maze map for building a maze from a maze clip and settings.
  */
 public class MazeMapFactory {
+	private static final Map<MazeType, LayoutGenerator> LAYOUTS = new EnumMap<>(MazeType.class);
+
+	static {
+		LAYOUTS.put(MazeType.GRID, MazeMapFactory::createPaths);
+		LAYOUTS.put(MazeType.THETA, (map, exits, settings, minY) -> ThetaLayout.generate(map, exits, settings));
+	}
+
+	@FunctionalInterface
+	private interface LayoutGenerator {
+		void generate(MazeMap map, List<Vec2> exits, MazeSettings settings, int worldMinY);
+	}
 	
 	/**
 	 * Generates a maze map with
@@ -29,7 +42,7 @@ public class MazeMapFactory {
 		copyMazeOntoMazeMap(maze, map);
 		
 		TerrainEditor.levelOffSpikes(map);
-		MazeMapFactory.createPaths(map, maze.getExits(), settings, BlockUtil.getWorldMinHeight(maze.getWorld()));
+		LAYOUTS.get(maze.getMazeType()).generate(map, maze.getExits(), settings, BlockUtil.getWorldMinHeight(maze.getWorld()));
 		map.flip();
 		TerrainEditor.cleanWallEdges(map);
 		return map;

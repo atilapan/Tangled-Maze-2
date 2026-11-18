@@ -23,6 +23,7 @@ public class Message {
 			COMMAND_UNBUILD,
 			COMMAND_UNDO,
 			COMMAND_WAND,
+			COMMAND_TYPE,
 			TOOL_RECT,
 			TOOL_CIRC,
 			TOOL_TRI,
@@ -37,11 +38,19 @@ public class Message {
 			INFO_MAZE_NOT_BUILT,
 			INFO_MAZE_SINGLE_EXIT,
 			INFO_MAZE_UNBUILD,
+			INFO_MAZE_TYPE,
 			INFO_MAZE_WAND_USAGE,
 			INFO_PLUGIN_RELOAD,
 			INFO_SETTING_CHANGE,
 			INFO_SETTING_INFO,
 			INFO_SETTING_SEED_INFO,
+			INFO_SETTING_RADIAL_CROSSING_INFO,
+			INFO_SETTING_CROSSING_PRIORITY_INFO,
+			INFO_SETTING_E_INFO,
+			INFO_SETTING_R_INFO,
+			INFO_THETA_NO_RADIAL_CROSSINGS,
+			INFO_THETA_ONE_SIDE_CROSSINGS,
+			INFO_THETA_CLOSED_CROSSINGS,
 			INFO_TOOL_SWITCH,
 			ERROR_CLIPBOARD_MISSING,
 			ERROR_EXIT_MISSING,
@@ -51,11 +60,14 @@ public class Message {
 			ERROR_INVALID_BLOCK_PROPERTY,
 			ERROR_INVALID_SETTING,
 			ERROR_INVALID_TOOL,
-			ERROR_MAZE_MISSING;
+			ERROR_MAZE_MISSING,
+			ERROR_INVALID_MAZE_TYPE,
+			ERROR_INVALID_LAYOUT;
 
 	public static Text[] helpPages() {
 		return new Text[]{
 				COMMAND_WAND,
+			COMMAND_TYPE,
 				COMMAND_START,
 				COMMAND_ADD,
 				COMMAND_CUT,
@@ -66,13 +78,15 @@ public class Message {
 				COMMAND_UNBUILD,
 				COMMAND_TELEPORT,
 				COMMAND_SOLVE,
-				COMMAND_LOOT
+				COMMAND_LOOT,
+				COMMAND_TYPE
 		};
 	}
 
 	public static void loadLanguage(FileConfiguration langConfig) {
 		ConfigurationSection helps = langConfig.getConfigurationSection("help-pages");
 		COMMAND_WAND = createHelpText("/maze wand", helps, "wand-command");
+		COMMAND_TYPE = createHelpText("/maze type <grid|theta>", helps, "type-command");
 		COMMAND_START = createHelpText("/maze start", helps, "start-command");
 		COMMAND_ADD = createHelpText("/maze add", helps, "add-command");
 		COMMAND_CUT = createHelpText("/maze cut", helps, "cut-command");
@@ -113,8 +127,16 @@ public class Message {
 		INFO_SETTING_CHANGE = createInfo("setting-change", infos);
 		INFO_SETTING_INFO = createInfo("setting-info", infos);
 		INFO_SETTING_SEED_INFO = createInfo("setting-seed-info", infos);
+		INFO_SETTING_RADIAL_CROSSING_INFO = createInfo("setting-radial-crossing-info", infos);
+		INFO_SETTING_CROSSING_PRIORITY_INFO = createInfo("setting-crossing-priority-info", infos);
+		INFO_SETTING_E_INFO = createInfo("setting-e-info", infos);
+		INFO_SETTING_R_INFO = createInfo("setting-r-info", infos);
+		INFO_THETA_NO_RADIAL_CROSSINGS = createInfo("theta-no-radial-crossings", infos);
+		INFO_THETA_ONE_SIDE_CROSSINGS = createInfo("theta-one-side-crossings", infos);
+		INFO_THETA_CLOSED_CROSSINGS = createInfo("theta-closed-crossings", infos);
 		INFO_MAZE_NOT_BUILT = createInfo("maze-not-built", infos);
 		INFO_MAZE_NOT_EDITABLE = createInfo("maze-not-editable", infos);
+		INFO_MAZE_TYPE = createInfo("maze-type", infos);
 		INFO_MAZE_BUILD = createInfo("maze-build", infos);
 		INFO_MAZE_UNBUILD = createInfo("maze-unbuild", infos);
 		INFO_MAZE_SINGLE_EXIT = createInfo("maze-single-exit", infos);
@@ -126,6 +148,8 @@ public class Message {
 		ConfigurationSection errors = langConfig.getConfigurationSection("errors");
 		ERROR_MISSING_PERMISSION = createError("missing-permission", errors);
 		ERROR_CLIPBOARD_MISSING = createError("clipboard-missing", errors);
+		ERROR_INVALID_MAZE_TYPE = createError("invalid-maze-type", errors);
+		ERROR_INVALID_LAYOUT = createError("invalid-layout", errors);
 		ERROR_MAZE_MISSING = createError("maze-missing", errors);
 		ERROR_EXIT_MISSING = createError("no-exit-missing", errors);
 		ERROR_LOOT_CHEST_NAME_NOT_FOUND = createError("loot-chest-name-not-found", errors);

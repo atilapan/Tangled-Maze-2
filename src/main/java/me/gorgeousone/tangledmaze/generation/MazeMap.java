@@ -3,12 +3,16 @@ package me.gorgeousone.tangledmaze.generation;
 import me.gorgeousone.tangledmaze.util.Vec2;
 import org.bukkit.World;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * A class for laying out the final design of a maze and to finish it off to be ready for building.
  * It stores the locations of the maze blocks with their terrain height. Each location is assigned an area type
- * if it is a wall or path. A grid map is used to store the maze layout for the path generation and path finding.
+ * if it is a wall or path. The grid layout also keeps its original cell map for rectangular operations.
  */
 public class MazeMap {
 	
@@ -18,6 +22,9 @@ public class MazeMap {
 	private final AreaType[][] areaTypeMap;
 	private final int[][] terrainMap;
 	private GridMap gridMap;
+	private ColumnPaths columnPaths;
+	private int columnWallHeight;
+	private final Map<Vec2, PathTypeForLoot> lootTypes = new HashMap<>();
 	
 	public MazeMap(World world, Vec2 min, Vec2 max, int worldMinY) {
 		this.world = world;
@@ -108,6 +115,43 @@ public class MazeMap {
 		terrainMap[x - mapMin.getX()][z - mapMin.getZ()] = y;
 	}
 	
+	public boolean hasColumnLayout() {
+		return columnPaths != null;
+	}
+
+	public List<Vec2> getColumnExits() {
+		return new ArrayList<>(columnPaths.exits.keySet());
+	}
+
+	ColumnPaths getColumnPaths() {
+		return columnPaths;
+	}
+
+	void setColumnLayout(ColumnPaths paths, int wallHeight) {
+		columnPaths = paths;
+		columnWallHeight = wallHeight;
+	}
+
+	public int getRadialCrossingCount() {
+		return columnPaths.radialCrossingCount;
+	}
+
+	public int getRadialCrossingMode() {
+		return columnPaths.radialCrossingMode;
+	}
+
+	public int getColumnWallHeight() {
+		return columnWallHeight;
+	}
+
+	public PathTypeForLoot getLootType(Vec2 column) {
+		return lootTypes.getOrDefault(column, PathTypeForLoot.HALLWAY);
+	}
+
+	void setLootType(Vec2 column, PathTypeForLoot type) {
+		lootTypes.put(column, type);
+	}
+
 	public GridMap getPathMap() {
 		return gridMap;
 	}

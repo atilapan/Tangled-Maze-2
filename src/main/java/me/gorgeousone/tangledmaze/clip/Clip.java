@@ -4,6 +4,7 @@ import me.gorgeousone.tangledmaze.event.ClipActionProcessEvent;
 import me.gorgeousone.tangledmaze.event.ClipUpdateEvent;
 import me.gorgeousone.tangledmaze.event.MazeExitSetEvent;
 import me.gorgeousone.tangledmaze.event.MazeStateChangeEvent;
+import me.gorgeousone.tangledmaze.maze.MazeType;
 import me.gorgeousone.tangledmaze.util.BlockUtil;
 import me.gorgeousone.tangledmaze.util.Direction;
 import me.gorgeousone.tangledmaze.util.Vec2;
@@ -37,6 +38,7 @@ public class Clip {
 	private final List<Vec2> exits;
 	private final Stack<ClipAction> actionHistory;
 	private boolean isEditable;
+	private MazeType mazeType = MazeType.GRID;
 
 	public Clip(UUID playerId, World world) {
 		this.ownerId = playerId;
@@ -54,6 +56,14 @@ public class Clip {
 
 	public void setOwnerId(UUID ownerId) {
 		this.ownerId = ownerId;
+	}
+
+	public MazeType getMazeType() {
+		return mazeType;
+	}
+
+	public void setMazeType(MazeType mazeType) {
+		this.mazeType = mazeType;
 	}
 
 	public World getWorld() {

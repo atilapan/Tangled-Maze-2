@@ -1,5 +1,6 @@
 package me.gorgeousone.tangledmaze.clip;
 
+import me.gorgeousone.tangledmaze.maze.MazeType;
 import me.gorgeousone.tangledmaze.util.BlockUtil;
 import me.gorgeousone.tangledmaze.util.Direction;
 import me.gorgeousone.tangledmaze.util.MathUtil;
@@ -7,7 +8,6 @@ import me.gorgeousone.tangledmaze.util.Vec2;
 import org.bukkit.block.Block;
 
 import java.util.Iterator;
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -18,8 +18,15 @@ public class ClipActionFactory {
 	private ClipActionFactory() {}
 	
 	public static boolean canBeExit(Clip clip, Vec2 loc) {
-		ClipAction noChanges = new ClipAction(clip);
-		return sealsClipBorder(noChanges, loc, Direction.CARDINALS);
+		return canBeExit(new ClipAction(clip), loc, clip.getMazeType());
+	}
+
+	private static boolean canBeExit(ClipAction changes, Vec2 loc, MazeType type) {
+		if (type == MazeType.THETA) {
+			return changes.clipWillContain(loc) && changes.clipBorderWillContain(loc) &&
+					touchesExternal(changes, loc, Direction.CARDINALS);
+		}
+		return sealsClipBorder(changes, loc, Direction.CARDINALS);
 	}
 	
 	/**
@@ -38,7 +45,7 @@ public class ClipActionFactory {
 		}
 		addProtrudingClipBorder(addition, maze, clip);
 		removeEnclosedMazeBorder(addition, maze);
-		removeMazeExits(maze.getExits(), addition);
+		removeMazeExits(maze, addition);
 		return addition;
 	}
 	
@@ -80,9 +87,9 @@ public class ClipActionFactory {
 	/**
 	 * Removes maze exits that won't be lying on maze border after the clip action is applied
 	 */
-	private static void removeMazeExits(List<Vec2> exits, ClipAction changes) {
-		for (Vec2 exit : exits) {
-			if (!sealsClipBorder(changes, exit, Direction.CARDINALS)) {
+	private static void removeMazeExits(Clip maze, ClipAction changes) {
+		for (Vec2 exit : maze.getExits()) {
+			if (!canBeExit(changes, exit, maze.getMazeType())) {
 				changes.removeExit(exit);
 			}
 		}
@@ -103,7 +110,7 @@ public class ClipActionFactory {
 		}
 		addIntersectingClipBorder(deletion, maze, clip);
 		removeExcludedMazeBorder(deletion, maze, clip);
-		removeMazeExits(maze.getExits(), deletion);
+		removeMazeExits(maze, deletion);
 		return deletion;
 	}
 	

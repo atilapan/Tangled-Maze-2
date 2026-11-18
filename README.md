@@ -14,6 +14,24 @@ For downloads & more information:
 - Possibility to add a roof and change the floor of the maze
 - Maze solving feature to see the path connecting all exits in a maze
 
+## Theta mazes
+
+Select a circle with the existing wand and run `/maze start`. Use `/maze type theta` before building. For a doughnut, select a concentric inner circle and run `/maze cut`, then mark the openings by hand with the exit wand.
+
+Circular corridor and wall bands keep the same radial thickness. Divider walls and openings between rings flare outward, with the configured widths measured at the narrow end.
+
+Outer rings have more sectors. Higher curliness divides theta rings into shorter sectors and favors zig-zags back toward the previous ring. Lower curliness favors longer arcs. A walled radial crossing can pass through an intermediate ring when there is enough space.
+
+Set `/maze setting radialcrossing 0` for crossings with walls on both sides (the default). Set `/maze setting radialcrossing 1` to add a doorway into the intermediate ring on one side. Unbuild an existing maze before building with the new setting. The build message reports the crossings placed.
+
+Use `/maze setting crossingpriority 90` to set the percentage chance that theta generation tries a ring crossing first when both an along-ring connection and a crossing are available. The range is 0–100 and the default is 90. Higher values also reserve more walled crossings when there is room. At 0 the generator favors staying on the same ring and skips reserving walled crossings.
+
+Use `/maze setting e <0-100>` to influence how much of the theta maze the solution visits. E defaults to 50. Lower values favor longer solutions, while higher values favor shorter ones. E compares alternative connections between the same sectors when two or more openings are marked.
+
+Use `/maze setting r <0-100>` to adjust the river factor. R defaults to 90. Higher values favor fewer, longer dead ends, and lower values favor many short dead ends.
+
+A full circle has a solid core. One marked inner opening makes the center a destination. Multiple marked inner openings connect to the same central area. Use `/maze type grid` to switch an editable maze back to the rectangular passage layout.
+
 ## Development
 
 To compile the jar directly to the `server/plugins` folder, the pom.xml makes use of a user specific maven property defined in `~/.m2/settings.xml`:

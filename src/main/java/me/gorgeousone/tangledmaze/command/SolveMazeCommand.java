@@ -49,12 +49,17 @@ public class SolveMazeCommand extends BaseCommand {
 		MazeBackup backup = sessionHandler.getBackup(maze);
 		MazeMap mazeMap = backup.getMazeMap();
 		
-		if (backup.getMazeMap().getPathMap().getExits().size() < 2) {
+		int exitCount = mazeMap.hasColumnLayout() ? mazeMap.getColumnExits().size() : mazeMap.getPathMap().getExits().size();
+		if (exitCount < 2) {
 			Message.INFO_MAZE_SINGLE_EXIT.sendTo(sender);
 			return;
 		}
-		Set<GridCell> solution = MazeSolver.findSolvingPath(mazeMap.getPathMap());
 		RenderSession render = renderHandler.getPlayerRender(playerId);
-		renderHandler.displayMazeSolution(render, backup.getMazeMap(), solution);
+		if (mazeMap.hasColumnLayout()) {
+			renderHandler.displayColumnSolution(render, mazeMap, MazeSolver.findColumnSolution(mazeMap));
+		} else {
+			Set<GridCell> solution = MazeSolver.findSolvingPath(mazeMap.getPathMap());
+			renderHandler.displayMazeSolution(render, mazeMap, solution);
+		}
 	}
 }

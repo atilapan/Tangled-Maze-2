@@ -1,14 +1,18 @@
 package me.gorgeousone.tangledmaze.loot;
 
+import me.gorgeousone.tangledmaze.generation.AreaType;
 import me.gorgeousone.tangledmaze.generation.GridCell;
 import me.gorgeousone.tangledmaze.generation.GridMap;
 import me.gorgeousone.tangledmaze.generation.MazeMap;
+import me.gorgeousone.tangledmaze.generation.PathTypeForLoot;
 import me.gorgeousone.tangledmaze.generation.paving.PathType;
 import me.gorgeousone.tangledmaze.generation.paving.Room;
 import me.gorgeousone.tangledmaze.util.Direction;
 import me.gorgeousone.tangledmaze.util.Vec2;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -80,6 +84,55 @@ public class LootChestLocator {
 					.orElse(null);
 			spawns.put(rndBlock, blocks.get(rndBlock));
 			markOccupiedSpawns(occupiedBlocks, rndBlock);
+		}
+		return spawns;
+	}
+
+	static Map<Vec2, Direction> findColumnSpawns(MazeMap map, int count, Set<Vec2> existing,
+	                                           boolean hallways, boolean deadEnds, boolean rooms) {
+		EnumSet<PathTypeForLoot> allowed = EnumSet.noneOf(PathTypeForLoot.class);
+		if (hallways) {
+			allowed.add(PathTypeForLoot.HALLWAY);
+		}
+		if (deadEnds) {
+			allowed.add(PathTypeForLoot.DEAD_END);
+		}
+		if (rooms) {
+			allowed.add(PathTypeForLoot.ROOM);
+		}
+		Set<Vec2> occupied = new HashSet<>();
+		existing.forEach(column -> markOccupiedSpawns(occupied, column));
+		map.getColumnExits().forEach(column -> markOccupiedSpawns(occupied, column));
+		Map<Vec2, Direction> spawns = new HashMap<>();
+		Map<Vec2, Direction> candidates = new HashMap<>();
+		Vec2 min = map.getMin();
+		Vec2 max = map.getMax();
+		for (int x = min.getX(); x < max.getX(); x++) {
+			for (int z = min.getZ(); z < max.getZ(); z++) {
+				Vec2 column = new Vec2(x, z);
+				if (map.getType(column) != AreaType.PATH || !allowed.contains(map.getLootType(column))) {
+					continue;
+				}
+				for (Direction facing : Direction.CARDINALS) {
+					Vec2 behind = column.clone().add(facing.getOpposite().getVec2());
+					Vec2 ahead = column.clone().add(facing.getVec2());
+					if (map.getType(behind) == AreaType.WALL && map.getType(ahead) == AreaType.PATH) {
+						candidates.put(column, facing);
+						break;
+					}
+				}
+			}
+		}
+		List<Vec2> shuffled = new ArrayList<>(candidates.keySet());
+		Collections.shuffle(shuffled, RND);
+		for (Vec2 column : shuffled) {
+			if (spawns.size() == count) {
+				break;
+			}
+			if (!occupied.contains(column)) {
+				spawns.put(column, candidates.get(column));
+				markOccupiedSpawns(occupied, column);
+			}
 		}
 		return spawns;
 	}

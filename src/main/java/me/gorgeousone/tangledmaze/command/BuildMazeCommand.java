@@ -5,6 +5,7 @@ import me.gorgeousone.tangledmaze.clip.Clip;
 import me.gorgeousone.tangledmaze.cmdframework.argument.ArgValue;
 import me.gorgeousone.tangledmaze.cmdframework.command.ArgCommand;
 import me.gorgeousone.tangledmaze.data.Message;
+import me.gorgeousone.tangledmaze.generation.MazeMap;
 import me.gorgeousone.tangledmaze.generation.building.BlockPalette;
 import me.gorgeousone.tangledmaze.generation.building.BuildHandler;
 import me.gorgeousone.tangledmaze.maze.MazePart;
@@ -68,10 +69,16 @@ public class BuildMazeCommand extends ArgCommand {
 			}
 		}
 		boolean areWallsHollow = usedFlags.contains("hollow");
+		boolean newWalls = mazePart == MazePart.WALLS && !sessionHandler.isBuilt(maze);
 
 		try {
 			setAsync(sender);
-			buildHandler.buildMaze(maze, settings, mazePart, areWallsHollow, () -> finishAsync(sender));
+			buildHandler.buildMaze(maze, settings, mazePart, areWallsHollow, () -> {
+				finishAsync(sender);
+				if (newWalls) {
+					reportCrossings(sender, sessionHandler.getBackup(maze).getMazeMap());
+				}
+			});
 		} catch (TextException e) {
 			e.sendTextTo(sender);
 			finishAsync(sender);
@@ -79,6 +86,23 @@ public class BuildMazeCommand extends ArgCommand {
 		}
 		maze.setEditable(false);
 		toolHandler.resetClipTool(playerId);
+	}
+
+	private static void reportCrossings(CommandSender sender, MazeMap map) {
+		if (!map.hasColumnLayout()) {
+			return;
+		}
+		int count = map.getRadialCrossingCount();
+		if (count == 0) {
+			Message.INFO_THETA_NO_RADIAL_CROSSINGS.sendTo(sender);
+			return;
+		}
+		Placeholder value = new Placeholder("count", count);
+		if (map.getRadialCrossingMode() == 1) {
+			Message.INFO_THETA_ONE_SIDE_CROSSINGS.sendTo(sender, value);
+		} else {
+			Message.INFO_THETA_CLOSED_CROSSINGS.sendTo(sender, value);
+		}
 	}
 
 	private MazePart getMazePart(Set<String> usedFlags) {

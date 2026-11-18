@@ -262,6 +262,14 @@ public class RenderHandler implements Listener {
 		session.addLayer(MAZE_SOLUTION_LAYER, blocks, MAZE_SOLUTION_MAT);
 	}
 	
+	public void displayColumnSolution(RenderSession session, MazeMap map, Collection<Vec2> solution) {
+		Map<Vec2, Integer> blocks = new HashMap<>();
+		for (Vec2 column : solution) {
+			blocks.put(column, map.getY(column));
+		}
+		session.addLayer(MAZE_SOLUTION_LAYER, blocks, MAZE_SOLUTION_MAT);
+	}
+
 	private void displayMaze(RenderSession render, Clip maze) {
 		if (!maze.isEditable()) {
 			return;

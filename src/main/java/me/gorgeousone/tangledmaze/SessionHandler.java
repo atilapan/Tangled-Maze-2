@@ -4,6 +4,7 @@ import me.gorgeousone.tangledmaze.clip.Clip;
 import me.gorgeousone.tangledmaze.event.ClipDeleteEvent;
 import me.gorgeousone.tangledmaze.maze.MazeBackup;
 import me.gorgeousone.tangledmaze.maze.MazeSettings;
+import me.gorgeousone.tangledmaze.maze.MazeType;
 import org.bukkit.Bukkit;
 
 import java.util.HashMap;
@@ -19,6 +20,7 @@ public class SessionHandler {
 	private final Map<UUID, Clip> playerMazes;
 	private final Map<UUID, MazeSettings> mazeSettings;
 	private final Map<Clip, MazeBackup> mazeBackups;
+	private final Map<UUID, MazeType> mazeTypes = new HashMap<>();
 	
 	public SessionHandler() {
 		playerClips = new HashMap<>();
@@ -31,6 +33,7 @@ public class SessionHandler {
 		playerClips.clear();
 		playerMazes.clear();
 		mazeSettings.clear();
+		mazeTypes.clear();
 		mazeBackups.clear();
 	}
 	
@@ -38,6 +41,7 @@ public class SessionHandler {
 		playerClips.remove(playerId);
 		playerMazes.remove(playerId);
 		mazeSettings.remove(playerId);
+		mazeTypes.remove(playerId);
 	}
 	
 	public Map<UUID, Clip> getPlayerClips() {
@@ -72,6 +76,18 @@ public class SessionHandler {
 		playerMazes.put(playerId, clip);
 	}
 	
+	public MazeType getMazeType(UUID playerId) {
+		return mazeTypes.getOrDefault(playerId, MazeType.GRID);
+	}
+
+	public void setMazeType(UUID playerId, MazeType type) {
+		mazeTypes.put(playerId, type);
+		Clip maze = getMazeClip(playerId);
+		if (maze != null) {
+			maze.setMazeType(type);
+		}
+	}
+
 	public MazeSettings getSettings(UUID playerId) {
 		return mazeSettings.computeIfAbsent(playerId, setting -> new MazeSettings());
 	}

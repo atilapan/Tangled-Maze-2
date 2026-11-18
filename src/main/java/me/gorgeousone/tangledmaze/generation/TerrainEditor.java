@@ -27,6 +27,9 @@ public class TerrainEditor {
 				}
 				int floorY = mazeMap.getY(x, z);
 				List<Integer> neighborYs = getNeighborYs(x, z, 2, mazeMap);
+				if (neighborYs.isEmpty()) {
+					continue;
+				}
 				int maxNeighborY = Collections.max(neighborYs);
 				
 				if (floorY >= maxNeighborY + 1) {

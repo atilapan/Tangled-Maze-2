@@ -48,9 +48,7 @@ public class SettingsCommand extends ArgCommand {
 					sender,
 					new Placeholder("setting", property.textName()),
 					new Placeholder("value", currentValue));
-			if (property == MazeProperty.SEED) {
-				Message.INFO_SETTING_SEED_INFO.sendTo(sender);
-			}
+			sendSettingHelp(sender, property);
 			return;
 		}
 		int outputValue = settings.setValue(property, inputValue);
@@ -58,8 +56,20 @@ public class SettingsCommand extends ArgCommand {
 				sender,
 				new Placeholder("setting", property.textName()),
 				new Placeholder("value", outputValue));
+		sendSettingHelp(sender, property);
+	}
+
+	private static void sendSettingHelp(CommandSender sender, MazeProperty property) {
 		if (property == MazeProperty.SEED) {
 			Message.INFO_SETTING_SEED_INFO.sendTo(sender);
+		} else if (property == MazeProperty.RADIAL_CROSSING) {
+			Message.INFO_SETTING_RADIAL_CROSSING_INFO.sendTo(sender);
+		} else if (property == MazeProperty.CROSSING_PRIORITY) {
+			Message.INFO_SETTING_CROSSING_PRIORITY_INFO.sendTo(sender);
+		} else if (property == MazeProperty.E) {
+			Message.INFO_SETTING_E_INFO.sendTo(sender);
+		} else if (property == MazeProperty.R) {
+			Message.INFO_SETTING_R_INFO.sendTo(sender);
 		}
 	}
 }

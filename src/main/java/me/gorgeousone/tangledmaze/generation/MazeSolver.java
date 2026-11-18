@@ -44,6 +44,54 @@ public abstract class MazeSolver {
 		return solutionPath;
 	}
 	
+	/** Returns the carved sectors, connections and openings on the routes between all exits. */
+	public static Set<Vec2> findColumnSolution(MazeMap map) {
+		return findColumnSolution(map.getColumnPaths());
+	}
+
+	static Set<Vec2> findColumnSolution(ColumnPaths paths) {
+		Set<Vec2> solution = new HashSet<>();
+		if (paths == null || paths.exits.size() < 2) {
+			return solution;
+		}
+		Set<ColumnPaths.Section> remaining = paths.exits.values().stream().map(opening -> opening.section)
+				.collect(Collectors.toSet());
+		ColumnPaths.Section start = paths.exits.values().iterator().next().section;
+		Map<ColumnPaths.Section, ColumnPaths.Section> parents = new HashMap<>();
+		Deque<ColumnPaths.Section> pending = new ArrayDeque<>();
+		parents.put(start, null);
+		pending.add(start);
+		while (!pending.isEmpty() && !remaining.isEmpty()) {
+			ColumnPaths.Section section = pending.remove();
+			remaining.remove(section);
+			for (ColumnPaths.Section next : section.connections.keySet()) {
+				if (!parents.containsKey(next)) {
+					parents.put(next, section);
+					pending.add(next);
+				}
+			}
+		}
+
+		Set<ColumnPaths.Section> solved = new HashSet<>();
+		for (ColumnPaths.Opening opening : paths.exits.values()) {
+			if (remaining.contains(opening.section)) {
+				continue;
+			}
+			solution.addAll(opening.rimColumns);
+			opening.approach.forEach(anchor -> paths.forEachColumn(anchor, solution::add));
+			ColumnPaths.Section section = opening.section;
+			while (section != null && solved.add(section)) {
+				solution.addAll(section.columns);
+				ColumnPaths.Section parent = parents.get(section);
+				if (parent != null) {
+					solution.addAll(section.connections.get(parent));
+				}
+				section = parent;
+			}
+		}
+		return solution;
+	}
+
 	private static Set<GridCell> iterativeSearch(
 			GridMap gridMap,
 			GridCell start,

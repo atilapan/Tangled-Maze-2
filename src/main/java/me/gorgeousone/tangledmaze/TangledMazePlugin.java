@@ -7,6 +7,7 @@ import me.gorgeousone.tangledmaze.command.AddClipCommand;
 import me.gorgeousone.tangledmaze.command.BuildMazeCommand;
 import me.gorgeousone.tangledmaze.command.CutClipCommand;
 import me.gorgeousone.tangledmaze.command.GetWandCommand;
+import me.gorgeousone.tangledmaze.command.MazeTypeCommand;
 import me.gorgeousone.tangledmaze.command.HelpCommand;
 import me.gorgeousone.tangledmaze.loot.LootRemoveCommand;
 import me.gorgeousone.tangledmaze.loot.LootRespawnCommand;
@@ -135,6 +136,7 @@ public final class TangledMazePlugin extends JavaPlugin {
 		mazeCmd.addChild(new ReloadCommand(this));
 		mazeCmd.addChild(new StartMazeCommand(sessionHandler, toolHandler));
 		mazeCmd.addChild(new ToolCommand(toolHandler));
+		mazeCmd.addChild(new MazeTypeCommand(sessionHandler));
 		mazeCmd.addChild(new AddClipCommand(sessionHandler, toolHandler));
 		mazeCmd.addChild(new CutClipCommand(sessionHandler, toolHandler));
 		mazeCmd.addChild(new UndoCommand(sessionHandler));
