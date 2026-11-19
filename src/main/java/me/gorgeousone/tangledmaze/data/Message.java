@@ -78,6 +78,7 @@ public class Message {
 			ERROR_INVALID_SETTING,
 			ERROR_INVALID_TOOL,
 			ERROR_MAZE_MISSING,
+			ERROR_MAZE_WRONG_WORLD,
 			ERROR_INVALID_MAZE_TYPE,
 			ERROR_INVALID_LAYOUT;
 
@@ -186,6 +187,7 @@ public class Message {
 		ERROR_TEMPLATE_WORLD = createError("template-world", errors);
 		ERROR_INVALID_LAYOUT = createError("invalid-layout", errors);
 		ERROR_MAZE_MISSING = createError("maze-missing", errors);
+		ERROR_MAZE_WRONG_WORLD = createError("maze-wrong-world", errors);
 		ERROR_EXIT_MISSING = createError("no-exit-missing", errors);
 		ERROR_LOOT_CHEST_NAME_NOT_FOUND = createError("loot-chest-name-not-found", errors);
 		ERROR_INVALID_TOOL = createError("invalid-tool", errors);

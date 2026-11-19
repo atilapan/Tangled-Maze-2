@@ -10,7 +10,9 @@ import me.gorgeousone.tangledmaze.generation.MazeSolver;
 import me.gorgeousone.tangledmaze.maze.MazeBackup;
 import me.gorgeousone.tangledmaze.render.RenderHandler;
 import me.gorgeousone.tangledmaze.render.RenderSession;
+import me.gorgeousone.tangledmaze.util.text.Placeholder;
 import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
 
 import java.util.Set;
 import java.util.UUID;
@@ -44,6 +46,11 @@ public class SolveMazeCommand extends BaseCommand {
 		}
 		if (!sessionHandler.isBuilt(maze)) {
 			Message.INFO_MAZE_NOT_BUILT.sendTo(sender);
+			return;
+		}
+		Player player = (Player) sender;
+		if (!maze.getWorld().equals(player.getWorld())) {
+			Message.ERROR_MAZE_WRONG_WORLD.sendTo(sender, new Placeholder("world", maze.getWorld().getName()));
 			return;
 		}
 		MazeBackup backup = sessionHandler.getBackup(maze);

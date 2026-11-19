@@ -39,6 +39,11 @@ public class SessionHandler {
 	
 	public void removePlayer(UUID playerId) {
 		playerClips.remove(playerId);
+		Clip maze = playerMazes.get(playerId);
+		// The active built maze is the handle used by /maze unbuild after reconnecting.
+		if (maze != null && isBuilt(maze)) {
+			return;
+		}
 		playerMazes.remove(playerId);
 		mazeSettings.remove(playerId);
 		mazeTypes.remove(playerId);

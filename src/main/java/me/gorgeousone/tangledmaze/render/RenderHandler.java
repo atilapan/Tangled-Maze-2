@@ -18,9 +18,11 @@ import me.gorgeousone.tangledmaze.util.blocktype.BlockType;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.World;
+import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitRunnable;
 
@@ -214,12 +216,13 @@ public class RenderHandler implements Listener {
 	public void onMazeStateChange(MazeStateChangeEvent event) {
 		Clip maze = event.getMaze();
 		UUID playerId = maze.getOwnerId();
-		
-		if (!isPlayer(playerId)) {
+		Player player = playerId == null ? null : Bukkit.getPlayer(playerId);
+		if (player == null || !maze.getWorld().equals(player.getWorld())) {
 			return;
 		}
+		createRenderIfAbsent(playerId);
 		RenderSession session = getPlayerRender(playerId);
-		
+
 		if (event.isMazeActive()) {
 			session.removeLayer(MAZE_SOLUTION_LAYER, true);
 			displayMaze(session, maze);
@@ -230,6 +233,13 @@ public class RenderHandler implements Listener {
 		}
 	}
 	
+	@EventHandler
+	public void onPlayerJoin(PlayerJoinEvent event) {
+		Player player = event.getPlayer();
+		changePlayerWorld(player.getUniqueId(), player.getWorld());
+	}
+
+
 	/**
 	 * Removes the render session of a player and creates a new one with their maze int it, if it is located in the new world
 	 */

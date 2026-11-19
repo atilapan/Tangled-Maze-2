@@ -12,7 +12,7 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import java.util.UUID;
 
 /**
- * A listener to remove a player from all handlers when they quit the server.
+ * Clears transient player state when a player quits the server.
  */
 public class PlayerQuitListener implements Listener {
 	

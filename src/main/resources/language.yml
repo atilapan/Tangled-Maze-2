@@ -74,6 +74,7 @@ errors:
     missing-permission: You do not have the permission for this command.
     clipboard-missing: No clipboard selected with the maze wand. /maze wand
     maze-missing: No maze started yet. /maze start
+    maze-wrong-world: Go to %world% to view the maze solution.
     no-exit-missing: No exits set yet (click on the maze border).
     invalid-tool: 'Invalid tool ''%tool%''.'
     invalid-setting: 'Invalid setting ''%setting%''.'
