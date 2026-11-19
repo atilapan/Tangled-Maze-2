@@ -34,6 +34,7 @@ import me.gorgeousone.tangledmaze.maze.MazeTemplateStore;
 import me.gorgeousone.tangledmaze.loot.LootHandler;
 import me.gorgeousone.tangledmaze.loot.UnbuildListener;
 import me.gorgeousone.tangledmaze.ui.UiHandler;
+import me.gorgeousone.tangledmaze.view.LimitedView;
 import me.gorgeousone.tangledmaze.render.RenderHandler;
 import me.gorgeousone.tangledmaze.tool.ToolHandler;
 import me.gorgeousone.tangledmaze.updatecheck.UpdateCheck;
@@ -58,6 +59,7 @@ public final class TangledMazePlugin extends JavaPlugin {
 	private ToolHandler toolHandler;
 	private RenderHandler renderHandler;
 	private BuildHandler buildHandler;
+	private LimitedView limitedView;
 	private UiHandler uiHandler;
 	private MazeTemplateStore templates;
 	private LootHandler lootHandler;
@@ -72,7 +74,9 @@ public final class TangledMazePlugin extends JavaPlugin {
 		sessionHandler = new SessionHandler();
 		toolHandler = new ToolHandler(sessionHandler);
 		renderHandler = new RenderHandler(this, sessionHandler);
-		buildHandler = new BuildHandler(this, sessionHandler);
+		limitedView = new LimitedView(this);
+		limitedView.enable();
+		buildHandler = new BuildHandler(this, sessionHandler, limitedView);
 		templates = new MazeTemplateStore(getDataFolder().toPath().resolve("templates"));
 		uiHandler = new UiHandler(this, toolHandler, sessionHandler, renderHandler, templates);
 
@@ -86,6 +90,7 @@ public final class TangledMazePlugin extends JavaPlugin {
 
 	@Override
 	public void onDisable() {
+		limitedView.disable();
 		renderHandler.disable();
 		sessionHandler.disable();
 		toolHandler.disable();

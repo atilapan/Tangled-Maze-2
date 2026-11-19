@@ -3,6 +3,7 @@ package me.gorgeousone.tangledmaze.maze;
 import me.gorgeousone.tangledmaze.clip.Clip;
 import me.gorgeousone.tangledmaze.generation.building.BlockPalette;
 import me.gorgeousone.tangledmaze.util.blocktype.BlockType;
+import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
 
 import java.io.IOException;
@@ -15,6 +16,7 @@ import java.util.stream.Collectors;
 
 /** A snapshot of generation settings and weighted material palettes. */
 public final class MazeTemplate {
+	private static final String MASK_BLOCK = "limited-view-mask-block";
 	private final MazeType type;
 	private final MazeSettings settings;
 	private final MazeTemplateSelection selection;
@@ -45,6 +47,11 @@ public final class MazeTemplate {
 		return settings.getValue(property);
 	}
 
+	public Material getLimitedViewMaskBlock() {
+		return settings.getLimitedViewMaskBlock();
+	}
+
+
 	public String describePalette(MazePart part) {
 		BlockPalette palette = settings.getPalette(part);
 		return palette == null ? null : palette.getAllBlocks().stream()
@@ -58,6 +65,7 @@ public final class MazeTemplate {
 
 	private static MazeSettings copy(MazeSettings source) {
 		MazeSettings copied = new MazeSettings();
+		copied.setLimitedViewMaskBlock(source.getLimitedViewMaskBlock());
 		for (MazeProperty property : MazeProperty.values()) {
 			copied.setValue(property, property == MazeProperty.SEED ? 0 : source.getValue(property));
 		}
@@ -78,6 +86,7 @@ public final class MazeTemplate {
 		}
 		section.set("type", type.commandName());
 		ConfigurationSection values = section.createSection("settings");
+		values.set(MASK_BLOCK, getLimitedViewMaskBlock().name());
 		for (MazeProperty property : MazeProperty.values()) {
 			values.set(property.commandName(), getValue(property));
 		}
@@ -107,6 +116,13 @@ public final class MazeTemplate {
 			throw new IllegalArgumentException("Missing maze template type, settings, or palettes.");
 		}
 		MazeSettings settings = new MazeSettings();
+		if (values.contains(MASK_BLOCK)) {
+			Material material = MazeSettings.matchMaskBlock(values.getString(MASK_BLOCK));
+			if (material == null) {
+				throw new IllegalArgumentException("Invalid limited-view mask block in maze template.");
+			}
+			settings.setLimitedViewMaskBlock(material);
+		}
 		for (MazeProperty property : MazeProperty.values()) {
 			String key = property.commandName();
 			if (property != MazeProperty.SEED && values.contains(key)) {

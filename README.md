@@ -42,6 +42,39 @@ Run `/maze template` or `/maze template list`, click **Load**, then run `/maze b
 
 Use `/maze template show <name>` to inspect a preset, `/maze template update <name>` to replace it with your current settings, or `/maze template delete <name>` to remove it.
 
+## Limited view
+
+Limited view is off by default. It is available on Minecraft 1.21.5 or newer with the
+[PacketEvents Spigot plugin](https://modrinth.com/plugin/packetevents) installed. This branch builds against PacketEvents 2.13.0.
+
+Before building the walls, choose **Maze Settings → Limited view**. **3** enables discovery. **1** and **2**
+keep the earlier chunk-radius modes, and **0** turns limited view off. Templates save the choice.
+Unbuild and rebuild to change the mode of an existing maze.
+
+Discovery previews the entrance sector at the first marked opening. Once inside, it reveals the player’s current sector and all sectors
+within two open connections of it. Theta mazes use their curved sectors and radial crossings. Grid
+mazes use junctions and rooms as sectors. Explored sectors stay visible to that player. Teleporting
+into an unexplored area does not reveal it. Discovery is saved on a normal shutdown.
+
+Discovery layouts from the earlier preview keep their sightline reveal until you unbuild and rebuild
+the maze to save its sector data. Full-height masking applies to both saved and newly built mazes.
+
+**Maze Settings → Limited view mask block** accepts a solid, opaque block such as stone, bricks or deepslate.
+Stone is the default for older templates and builds. The selected block is saved with templates and with the arena when
+its walls are built. To change an existing arena's mask block, unbuild and rebuild it with the new setting.
+
+Limited view fills the concealed volume from floor to top with the configured block. Revealed sectors and exterior walls show their real blocks.
+Terrain outside the footprint and cutouts stay visible. Maze blocks are revealed at maze height during regular
+play. Spectators keep the mask unless they have the `tangledmaze.limitedview.bypass` permission. This permission is
+off by default, including for operators. Limited view changes what players receive. Server movement rules still apply.
+Masks created by the earlier preview without footprint data keep their rectangular bounds until reconstructed from a build.
+Use Xaero fair-play alongside it. Players can still cache what they have already seen, and lighting, entities, or older
+map caches can give away clues.
+
+Masks are saved in the plugin's `limited-view.yml` before block placement and are reapplied on a server restart.
+Keep PacketEvents installed and Tangled Maze enabled while hosting protected mazes. A normal full unbuild removes its mask.
+To retire a mask left by a previous server session, stop the server and remove that arena's entry from `limited-view.yml`.
+
 ## Development
 
 To compile the jar directly to the `server/plugins` folder, the pom.xml makes use of a user specific maven property defined in `~/.m2/settings.xml`:

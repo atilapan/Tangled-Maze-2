@@ -1,17 +1,22 @@
 package me.gorgeousone.tangledmaze.maze;
 
 import me.gorgeousone.tangledmaze.generation.building.BlockPalette;
+import org.bukkit.Material;
 
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.Locale;
+import java.util.Objects;
 
 /**
  * A class to store build settings of a maze, like the dimensions of the maze parts and the block palettes for each maze part.
  */
 public class MazeSettings {
+	public static final Material DEFAULT_MASK_BLOCK = Material.STONE;
 	
 	private final HashMap<MazeProperty, Integer> properties;
 	private final HashMap<MazePart, BlockPalette> blockPalettes;
+	private Material limitedViewMaskBlock = DEFAULT_MASK_BLOCK;
 	
 	public MazeSettings() {
 		properties = new HashMap<>();
@@ -35,6 +40,30 @@ public class MazeSettings {
 		return newValue;
 	}
 	
+	public Material getLimitedViewMaskBlock() {
+		return limitedViewMaskBlock;
+	}
+
+	public void setLimitedViewMaskBlock(Material material) {
+		limitedViewMaskBlock = Objects.requireNonNull(material);
+	}
+
+	public static Material matchMaskBlock(String input) {
+		if (input == null) {
+			return null;
+		}
+		String name = input.trim().toUpperCase(Locale.ROOT);
+		if (name.startsWith("MINECRAFT:")) {
+			name = name.substring("MINECRAFT:".length());
+		}
+		return name.startsWith("LEGACY_") ? null : Material.getMaterial(name);
+	}
+
+	public static boolean isValidMaskBlock(Material material) {
+		return material != null && material.isBlock() && material.isSolid() && material.isOccluding();
+	}
+
+
 	public void setPalette(MazePart mazePart, BlockPalette palette) {
 		blockPalettes.put(mazePart, palette);
 	}

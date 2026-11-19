@@ -3,11 +3,15 @@ package me.gorgeousone.tangledmaze.generation;
 import me.gorgeousone.tangledmaze.util.Vec2;
 import org.bukkit.World;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * A class for laying out the final design of a maze and to finish it off to be ready for building.
@@ -122,6 +126,25 @@ public class MazeMap {
 	public List<Vec2> getColumnExits() {
 		return new ArrayList<>(columnPaths.exits.keySet());
 	}
+
+	public List<Collection<Vec2>> getThetaSectors() {
+		List<Collection<Vec2>> sectors = new ArrayList<>();
+		if (columnPaths == null) {
+			return sectors;
+		}
+		ArrayDeque<ColumnPaths.Section> pending = new ArrayDeque<>();
+		Set<ColumnPaths.Section> visited = new HashSet<>();
+		columnPaths.exits.values().forEach(opening -> pending.addLast(opening.section));
+		while (!pending.isEmpty()) {
+			ColumnPaths.Section section = pending.removeFirst();
+			if (visited.add(section)) {
+				sectors.add(new ArrayList<>(section.columns));
+				pending.addAll(section.connections.keySet());
+			}
+		}
+		return sectors;
+	}
+
 
 	ColumnPaths getColumnPaths() {
 		return columnPaths;

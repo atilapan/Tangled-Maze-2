@@ -2,7 +2,7 @@ name: TangledMaze
 version: ${project.version}
 main: me.gorgeousone.tangledmaze.TangledMazePlugin
 api-version: 1.13
-softdepend: [LootChest]
+softdepend: [LootChest, packetevents]
 
 commands:
     tangledmaze:
@@ -15,3 +15,6 @@ permissions:
         default: op
     tangledmaze.tp:
         default: op
+    tangledmaze.limitedview.bypass:
+        description: Receive the full maze layout regardless of distance or game mode.
+        default: false

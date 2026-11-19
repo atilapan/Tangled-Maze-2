@@ -129,7 +129,7 @@ public class UiHandler {
 		}
 		for (MazeProperty property : MazeProperty.values()) {
 			button(menu, 9 + property.ordinal(), Material.PAPER, property.textName(), p -> openSetting(p, property),
-					"Current: " + settings.getValue(property), property == MazeProperty.SEED ? "0 means random" : "Click to edit");
+					"Current: " + settings.getValue(property), settingHint(property));
 		}
 		for (MazePart part : MazePart.values()) {
 			BlockPalette palette = settings.getPalette(part);
@@ -147,8 +147,29 @@ public class UiHandler {
 						}
 					}, this::openSettings), materials, "Click to edit");
 		}
+		Material mask = settings.getLimitedViewMaskBlock();
+		button(menu, 25, Material.STONE, "Limited view mask block", p ->
+				prompt(p, "Enter a solid, opaque block name. Example: deepslate", input -> {
+					Material material = MazeSettings.matchMaskBlock(input);
+					if (!MazeSettings.isValidMaskBlock(material)) {
+						p.sendMessage(ChatColor.RED + "Enter a solid, opaque block such as stone, bricks or deepslate.");
+						return;
+					}
+					sessions.getSettings(p.getUniqueId()).setLimitedViewMaskBlock(material);
+					p.sendMessage(ChatColor.GREEN + "Limited view will use " + material.name().toLowerCase(Locale.ROOT) + " on the next build.");
+				}, this::openSettings), "Current: " + mask.name().toLowerCase(Locale.ROOT), "Applies when you build the maze");
 		button(menu, 31, Material.ARROW, "Back", this::openMenu);
 		open(player, menu);
+	}
+
+	private static String settingHint(MazeProperty property) {
+		if (property == MazeProperty.SEED) {
+			return "0 means random";
+		}
+		if (property == MazeProperty.LIMITED_VIEW) {
+			return "0 off, 1 or 2 chunks, 3 discovery";
+		}
+		return "Click to edit";
 	}
 
 	private void openSetting(Player player, MazeProperty property) {
@@ -169,7 +190,7 @@ public class UiHandler {
 					} catch (NumberFormatException ex) {
 						p.sendMessage(ChatColor.RED + "Enter a whole number from " + property.getMin() + " to " + property.getMax() + ".");
 					}
-				}, online -> openSetting(online, property)), property == MazeProperty.SEED ? "0 means random" : "Click to enter an exact value");
+				}, online -> openSetting(online, property)), property == MazeProperty.LIMITED_VIEW ? settingHint(property) : "Click to enter an exact value");
 		button(menu, 6, Material.GLOWSTONE_DUST, "+" + step, p -> setAndRefresh(p, property, (long) value + step));
 		button(menu, 7, Material.GLOWSTONE_DUST, "+" + step * 5, p -> setAndRefresh(p, property, (long) value + step * 5));
 		button(menu, 8, MaterialUtil.match("CLOCK", "WATCH"), "Reset to " + property.getDefault(), p -> setAndRefresh(p, property, property.getDefault()));
@@ -267,6 +288,8 @@ public class UiHandler {
 			menu.setItem(13 + part.ordinal(), ItemUtil.nameItem(Material.STONE, part.name().toLowerCase(Locale.ROOT),
 					palette == null ? "Uses wall palette" : palette));
 		}
+		menu.setItem(16, ItemUtil.nameItem(Material.STONE, "Limited view mask block",
+				template.getLimitedViewMaskBlock().name().toLowerCase(Locale.ROOT)));
 		button(menu, 22, Material.ARROW, "Back", p -> openTemplate(p, name, page));
 		open(player, menu);
 	}

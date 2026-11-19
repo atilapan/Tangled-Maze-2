@@ -6,8 +6,10 @@ import me.gorgeousone.tangledmaze.util.Vec2;
 import me.gorgeousone.tangledmaze.util.VersionUtil;
 import me.gorgeousone.tangledmaze.util.blocktype.BlockType;
 import org.bukkit.Material;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
+import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -33,6 +35,7 @@ class MazeTemplateStoreTest {
 			settings.setValue(MazeProperty.PATH_WIDTH, 4);
 			settings.setValue(MazeProperty.R, 73);
 			settings.setValue(MazeProperty.SEED, 1017);
+			settings.setLimitedViewMaskBlock(MazeSettings.matchMaskBlock(" Minecraft:deepslate "));
 			BlockPalette walls = new BlockPalette();
 			walls.addBlock(BlockType.get(Material.STONE), 5);
 			walls.addBlock(BlockType.get(Material.GLOWSTONE), 2);
@@ -45,6 +48,7 @@ class MazeTemplateStoreTest {
 			assertTrue(first.create(player, "Stone-Theta", MazeTemplate.capture(MazeType.THETA, settings)));
 			assertFalse(first.create(player, "stone-theta", MazeTemplate.capture(MazeType.GRID, settings)));
 			settings.setValue(MazeProperty.WALL_HEIGHT, 9);
+			settings.setLimitedViewMaskBlock(Material.BRICKS);
 			walls.addBlock(BlockType.get(Material.DIRT), 1);
 
 			MazeTemplateStore reopened = new MazeTemplateStore(directory);
@@ -59,6 +63,7 @@ class MazeTemplateStoreTest {
 			assertEquals(4, loaded.getValue(MazeProperty.PATH_WIDTH));
 			assertEquals(73, loaded.getValue(MazeProperty.R));
 			assertEquals(0, loaded.getValue(MazeProperty.SEED));
+			assertEquals(Material.DEEPSLATE, loaded.getLimitedViewMaskBlock());
 			assertEquals(7, loaded.getPalette(MazePart.WALLS).size());
 			assertEquals(Material.GLOWSTONE, loaded.getPalette(MazePart.WALLS).getBlock(6).getType());
 			assertEquals(3, loaded.getPalette(MazePart.FLOOR).size());
@@ -70,6 +75,7 @@ class MazeTemplateStoreTest {
 			assertTrue(reopened.update(player, "stone-theta", MazeTemplate.capture(MazeType.GRID, settings)));
 			assertEquals(9, first.get(player, "stone-theta").getValue(MazeProperty.WALL_HEIGHT));
 			assertEquals(MazeType.GRID, first.get(player, "stone-theta").getType());
+			assertEquals(Material.BRICKS, first.get(player, "stone-theta").getLimitedViewMaskBlock());
 			assertTrue(first.delete(player, "STONE-THETA"));
 			assertFalse(reopened.delete(player, "stone-theta"));
 			assertNull(reopened.get(player, "stone-theta"));
@@ -109,7 +115,12 @@ class MazeTemplateStoreTest {
 			maze.getExits().clear();
 			settings.setValue(MazeProperty.WALL_HEIGHT, 7);
 			assertTrue(store.update(player, "donut", MazeTemplate.capture(MazeType.THETA, settings)));
+			File savedFile = directory.resolve(player + ".yml").toFile();
+			YamlConfiguration legacy = YamlConfiguration.loadConfiguration(savedFile);
+			legacy.set("donut.settings.limited-view-mask-block", null);
+			legacy.save(savedFile);
 			MazeTemplate saved = new MazeTemplateStore(directory).get(player, "donut");
+			assertEquals(Material.STONE, saved.getLimitedViewMaskBlock());
 			assertEquals(7, saved.getValue(MazeProperty.WALL_HEIGHT));
 			assertEquals(worldId, saved.getSelection().getWorldId());
 			assertEquals("maze-world", saved.getSelection().getWorldName());
