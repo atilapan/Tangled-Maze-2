@@ -107,6 +107,16 @@ public class SessionHandler {
 		return mazeBackups.computeIfAbsent(maze, backup -> new MazeBackup(maze, settings));
 	}
 	
+	public Clip findBuiltMazeAt(Clip selection) {
+		for (Clip maze : mazeBackups.keySet()) {
+			if (selection.getOwnerId().equals(maze.getOwnerId()) && selection.getWorld().equals(maze.getWorld()) &&
+					selection.getFill().keySet().equals(maze.getFill().keySet()) && isBuilt(maze)) {
+				return maze;
+			}
+		}
+		return null;
+	}
+
 	public MazeBackup getBackup(Clip maze) {
 		return mazeBackups.get(maze);
 	}

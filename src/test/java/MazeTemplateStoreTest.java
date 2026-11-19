@@ -1,0 +1,140 @@
+package me.gorgeousone.tangledmaze.maze;
+
+import me.gorgeousone.tangledmaze.clip.Clip;
+import me.gorgeousone.tangledmaze.generation.building.BlockPalette;
+import me.gorgeousone.tangledmaze.util.Vec2;
+import me.gorgeousone.tangledmaze.util.VersionUtil;
+import me.gorgeousone.tangledmaze.util.blocktype.BlockType;
+import org.bukkit.Material;
+import org.junit.jupiter.api.Test;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class MazeTemplateStoreTest {
+	@Test
+	void persistsPrivateTemplatesAndRestoresIndependentSettings() throws Exception {
+		boolean wasLegacy = VersionUtil.IS_LEGACY_SERVER;
+		VersionUtil.IS_LEGACY_SERVER = true;
+		Path directory = Files.createTempDirectory("tangled-maze-templates-");
+		UUID player = UUID.randomUUID();
+		UUID other = UUID.randomUUID();
+		try {
+			MazeSettings settings = new MazeSettings();
+			settings.setValue(MazeProperty.WALL_HEIGHT, 5);
+			settings.setValue(MazeProperty.PATH_WIDTH, 4);
+			settings.setValue(MazeProperty.R, 73);
+			settings.setValue(MazeProperty.SEED, 1017);
+			BlockPalette walls = new BlockPalette();
+			walls.addBlock(BlockType.get(Material.STONE), 5);
+			walls.addBlock(BlockType.get(Material.GLOWSTONE), 2);
+			settings.setPalette(MazePart.WALLS, walls);
+			BlockPalette floor = new BlockPalette();
+			floor.addBlock(BlockType.get(Material.BRICKS), 3);
+			settings.setPalette(MazePart.FLOOR, floor);
+
+			MazeTemplateStore first = new MazeTemplateStore(directory);
+			assertTrue(first.create(player, "Stone-Theta", MazeTemplate.capture(MazeType.THETA, settings)));
+			assertFalse(first.create(player, "stone-theta", MazeTemplate.capture(MazeType.GRID, settings)));
+			settings.setValue(MazeProperty.WALL_HEIGHT, 9);
+			walls.addBlock(BlockType.get(Material.DIRT), 1);
+
+			MazeTemplateStore reopened = new MazeTemplateStore(directory);
+			assertEquals(Collections.singleton("stone-theta"), reopened.list(player));
+			assertTrue(reopened.list(other).isEmpty());
+			assertNull(reopened.get(other, "stone-theta"));
+			MazeTemplate saved = reopened.get(player, "STONE-THETA");
+			assertEquals(MazeType.THETA, saved.getType());
+			assertNull(saved.getSelection());
+			MazeSettings loaded = saved.createSettings();
+			assertEquals(5, loaded.getValue(MazeProperty.WALL_HEIGHT));
+			assertEquals(4, loaded.getValue(MazeProperty.PATH_WIDTH));
+			assertEquals(73, loaded.getValue(MazeProperty.R));
+			assertEquals(0, loaded.getValue(MazeProperty.SEED));
+			assertEquals(7, loaded.getPalette(MazePart.WALLS).size());
+			assertEquals(Material.GLOWSTONE, loaded.getPalette(MazePart.WALLS).getBlock(6).getType());
+			assertEquals(3, loaded.getPalette(MazePart.FLOOR).size());
+			assertNull(loaded.getPalette(MazePart.ROOF));
+			loaded.getPalette(MazePart.WALLS).addBlock(BlockType.get(Material.DIRT), 10);
+			assertEquals(7, saved.createSettings().getPalette(MazePart.WALLS).size());
+
+			assertFalse(reopened.update(player, "missing", saved));
+			assertTrue(reopened.update(player, "stone-theta", MazeTemplate.capture(MazeType.GRID, settings)));
+			assertEquals(9, first.get(player, "stone-theta").getValue(MazeProperty.WALL_HEIGHT));
+			assertEquals(MazeType.GRID, first.get(player, "stone-theta").getType());
+			assertTrue(first.delete(player, "STONE-THETA"));
+			assertFalse(reopened.delete(player, "stone-theta"));
+			assertNull(reopened.get(player, "stone-theta"));
+		} finally {
+			VersionUtil.IS_LEGACY_SERVER = wasLegacy;
+			Files.deleteIfExists(directory.resolve(player + ".yml"));
+			Files.deleteIfExists(directory);
+		}
+	}
+
+	@Test
+	void savesCutoutsAndExitOrderAndKeepsTheSelectionOnASettingsOnlyUpdate() throws Exception {
+		boolean wasLegacy = VersionUtil.IS_LEGACY_SERVER;
+		VersionUtil.IS_LEGACY_SERVER = true;
+		Path directory = Files.createTempDirectory("tangled-maze-selection-");
+		UUID player = UUID.randomUUID();
+		UUID worldId = UUID.randomUUID();
+		try {
+			Clip maze = new Clip(player, null);
+			Vec2 outer = new Vec2(0, 2);
+			Vec2 inner = new Vec2(1, 2);
+			for (int x = 0; x <= 4; x++) {
+				for (int z = 0; z <= 4; z++) {
+					if (x != 2 || z != 2) {
+						maze.add(x, z, 64 + x);
+					}
+				}
+			}
+			maze.addBorder(outer);
+			maze.addBorder(inner);
+			maze.getExits().addAll(Arrays.asList(inner, outer));
+			MazeSettings settings = new MazeSettings();
+			MazeTemplateStore store = new MazeTemplateStore(directory);
+			MazeTemplateSelection selection = MazeTemplateSelection.capture(maze, worldId, "maze-world");
+			assertTrue(store.create(player, "donut", new MazeTemplate(MazeType.THETA, settings, selection)));
+
+			maze.getExits().clear();
+			settings.setValue(MazeProperty.WALL_HEIGHT, 7);
+			assertTrue(store.update(player, "donut", MazeTemplate.capture(MazeType.THETA, settings)));
+			MazeTemplate saved = new MazeTemplateStore(directory).get(player, "donut");
+			assertEquals(7, saved.getValue(MazeProperty.WALL_HEIGHT));
+			assertEquals(worldId, saved.getSelection().getWorldId());
+			assertEquals("maze-world", saved.getSelection().getWorldName());
+			Clip restored = new Clip(player, null);
+			saved.getSelection().copyInto(restored);
+			assertEquals(maze.getFill(), restored.getFill());
+			assertEquals(maze.getBorder(), restored.getBorder());
+			assertEquals(Arrays.asList(inner, outer), restored.getExits());
+			assertFalse(restored.contains(new Vec2(2, 2)));
+			restored.getExits().clear();
+			Clip loadedAgain = new Clip(player, null);
+			saved.getSelection().copyInto(loadedAgain);
+			assertEquals(Arrays.asList(inner, outer), loadedAgain.getExits());
+		} finally {
+			VersionUtil.IS_LEGACY_SERVER = wasLegacy;
+			Files.deleteIfExists(directory.resolve(player + ".yml"));
+			Files.deleteIfExists(directory);
+		}
+	}
+
+	@Test
+	void templateNamesAreCaseInsensitiveAndSafeInCommands() {
+		assertEquals("stone-theta_2", MazeTemplateStore.normalizeName("Stone-Theta_2"));
+		assertNull(MazeTemplateStore.normalizeName("../Stone"));
+		assertNull(MazeTemplateStore.normalizeName("stone /maze build"));
+		assertNull(MazeTemplateStore.normalizeName(""));
+	}
+}

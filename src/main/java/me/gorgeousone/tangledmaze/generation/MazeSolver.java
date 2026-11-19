@@ -44,7 +44,7 @@ public abstract class MazeSolver {
 		return solutionPath;
 	}
 	
-	/** Returns the carved sectors, connections and openings on the routes between all exits. */
+	/** Returns the full-width routes between all exits. */
 	public static Set<Vec2> findColumnSolution(MazeMap map) {
 		return findColumnSolution(map.getColumnPaths());
 	}
@@ -54,6 +54,61 @@ public abstract class MazeSolver {
 		if (paths == null || paths.exits.size() < 2) {
 			return solution;
 		}
+
+		Set<Vec2> floor = findRouteFloor(paths);
+		Vec2 start = paths.exits.values().iterator().next().anchor;
+		Set<Vec2> goals = paths.exits.values().stream().map(opening -> opening.anchor)
+				.collect(Collectors.toSet());
+		Map<Vec2, Vec2> parents = new HashMap<>();
+		Deque<Vec2> pending = new ArrayDeque<>();
+		Set<Vec2> blocked = new HashSet<>();
+		parents.put(start, null);
+		pending.add(start);
+		// Move the entire passage footprint one block at a time. Only its leading edge needs checking.
+		while (!pending.isEmpty() && !goals.isEmpty()) {
+			Vec2 anchor = pending.remove();
+			goals.remove(anchor);
+			for (Direction dir : Direction.CARDINALS) {
+				Vec2 delta = dir.getVec2();
+				Vec2 next = anchor.clone().add(delta);
+				if (parents.containsKey(next) || blocked.contains(next)) {
+					continue;
+				}
+				if (leadingEdgeFits(next, delta, paths.width, floor)) {
+					parents.put(next, anchor);
+					pending.add(next);
+				} else {
+					blocked.add(next);
+				}
+			}
+		}
+
+		Set<Vec2> traced = new HashSet<>();
+		for (ColumnPaths.Opening opening : paths.exits.values()) {
+			if (!parents.containsKey(opening.anchor)) {
+				continue;
+			}
+			solution.addAll(opening.rimColumns);
+			for (Vec2 step = opening.anchor; step != null && traced.add(step); step = parents.get(step)) {
+				paths.forEachColumn(step, solution::add);
+			}
+		}
+		return solution;
+	}
+
+	private static boolean leadingEdgeFits(Vec2 anchor, Vec2 delta, int width, Set<Vec2> floor) {
+		int x = anchor.getX() + Math.max(0, delta.getX()) * (width - 1);
+		int z = anchor.getZ() + Math.max(0, delta.getZ()) * (width - 1);
+		for (int i = 0; i < width; i++) {
+			if (!floor.contains(new Vec2(x + Math.abs(delta.getZ()) * i, z + Math.abs(delta.getX()) * i))) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private static Set<Vec2> findRouteFloor(ColumnPaths paths) {
+		Set<Vec2> floor = new HashSet<>();
 		Set<ColumnPaths.Section> remaining = paths.exits.values().stream().map(opening -> opening.section)
 				.collect(Collectors.toSet());
 		ColumnPaths.Section start = paths.exits.values().iterator().next().section;
@@ -77,19 +132,18 @@ public abstract class MazeSolver {
 			if (remaining.contains(opening.section)) {
 				continue;
 			}
-			solution.addAll(opening.rimColumns);
-			opening.approach.forEach(anchor -> paths.forEachColumn(anchor, solution::add));
+			opening.approach.forEach(anchor -> paths.forEachColumn(anchor, floor::add));
 			ColumnPaths.Section section = opening.section;
 			while (section != null && solved.add(section)) {
-				solution.addAll(section.columns);
+				floor.addAll(section.columns);
 				ColumnPaths.Section parent = parents.get(section);
 				if (parent != null) {
-					solution.addAll(section.connections.get(parent));
+					floor.addAll(section.connections.get(parent));
 				}
 				section = parent;
 			}
 		}
-		return solution;
+		return floor;
 	}
 
 	private static Set<GridCell> iterativeSearch(

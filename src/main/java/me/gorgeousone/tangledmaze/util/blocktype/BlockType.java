@@ -25,6 +25,10 @@ public abstract class BlockType {
 	public abstract void sendBlockChange(Player player, Location location);
 	
 	public abstract BlockType clone();
+
+	public boolean hasRandomOrientation() {
+		return false;
+	}
 	
 	public static BlockType get(Block block) {
 		return VersionUtil.IS_LEGACY_SERVER ? new BlockTypeLegacy(block) : new BlockTypeAquatic(block);

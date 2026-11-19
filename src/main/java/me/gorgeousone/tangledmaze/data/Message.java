@@ -16,6 +16,7 @@ public class Message {
 			COMMAND_CUT,
 			COMMAND_LOOT,
 			COMMAND_SETTING,
+			COMMAND_TEMPLATE,
 			COMMAND_SOLVE,
 			COMMAND_START,
 			COMMAND_TELEPORT,
@@ -52,6 +53,22 @@ public class Message {
 			INFO_THETA_ONE_SIDE_CROSSINGS,
 			INFO_THETA_CLOSED_CROSSINGS,
 			INFO_TOOL_SWITCH,
+			INFO_TEMPLATE_LIST,
+			INFO_TEMPLATE_EMPTY,
+			INFO_TEMPLATE_CREATED,
+			INFO_TEMPLATE_UPDATED,
+			INFO_TEMPLATE_DELETED,
+			INFO_TEMPLATE_LOADED,
+			INFO_TEMPLATE_LOADED_NO_MAZE,
+			INFO_TEMPLATE_LOADED_NO_EXITS,
+			INFO_TEMPLATE_SAVED_SELECTION,
+			INFO_TEMPLATE_DETAILS,
+			INFO_TEMPLATE_PALETTE,
+			ERROR_TEMPLATE_NAME,
+			ERROR_TEMPLATE_EXISTS,
+			ERROR_TEMPLATE_MISSING,
+			ERROR_TEMPLATE_IO,
+			ERROR_TEMPLATE_WORLD,
 			ERROR_CLIPBOARD_MISSING,
 			ERROR_EXIT_MISSING,
 			ERROR_INVALID_BLOCK_NAME,
@@ -73,6 +90,7 @@ public class Message {
 				COMMAND_CUT,
 				COMMAND_TOOL,
 				COMMAND_SETTING,
+				COMMAND_TEMPLATE,
 				COMMAND_UNDO,
 				COMMAND_BUILD,
 				COMMAND_UNBUILD,
@@ -112,6 +130,7 @@ public class Message {
 		COMMAND_SETTING.add(createHelpText(ChatColor.YELLOW + "roomcount", helps, "settings.room-count"));
 		COMMAND_SETTING.add(createHelpText(ChatColor.YELLOW + "roomsize", helps, "settings.room-size"));
 
+		COMMAND_TEMPLATE = createHelpText("/maze template", helps, "template-command");
 		COMMAND_UNDO = createHelpText("/maze undo", helps, "undo-command");
 		COMMAND_BUILD = createHelpText("/maze build [maze part] <blocks>...", helps, "build-command");
 		COMMAND_UNBUILD = createHelpText("/maze unbuild [maze part]", helps, "unbuild-command");
@@ -124,6 +143,17 @@ public class Message {
 		INFO_PLUGIN_RELOAD = createInfo("plugin-reload", infos);
 		INFO_MAZE_WAND_USAGE = createInfo("maze-wand-usage", infos);
 		INFO_TOOL_SWITCH = createInfo("tool-switch", infos);
+		INFO_TEMPLATE_LIST = createInfo("template-list", infos);
+		INFO_TEMPLATE_EMPTY = createInfo("template-empty", infos);
+		INFO_TEMPLATE_CREATED = createInfo("template-created", infos);
+		INFO_TEMPLATE_UPDATED = createInfo("template-updated", infos);
+		INFO_TEMPLATE_DELETED = createInfo("template-deleted", infos);
+		INFO_TEMPLATE_LOADED = createInfo("template-loaded", infos);
+		INFO_TEMPLATE_LOADED_NO_MAZE = createInfo("template-loaded-no-maze", infos);
+		INFO_TEMPLATE_LOADED_NO_EXITS = createInfo("template-loaded-no-exits", infos);
+		INFO_TEMPLATE_SAVED_SELECTION = createInfo("template-saved-selection", infos);
+		INFO_TEMPLATE_DETAILS = createInfo("template-details", infos);
+		INFO_TEMPLATE_PALETTE = createInfo("template-palette", infos);
 		INFO_SETTING_CHANGE = createInfo("setting-change", infos);
 		INFO_SETTING_INFO = createInfo("setting-info", infos);
 		INFO_SETTING_SEED_INFO = createInfo("setting-seed-info", infos);
@@ -149,6 +179,11 @@ public class Message {
 		ERROR_MISSING_PERMISSION = createError("missing-permission", errors);
 		ERROR_CLIPBOARD_MISSING = createError("clipboard-missing", errors);
 		ERROR_INVALID_MAZE_TYPE = createError("invalid-maze-type", errors);
+		ERROR_TEMPLATE_NAME = createError("template-name", errors);
+		ERROR_TEMPLATE_EXISTS = createError("template-exists", errors);
+		ERROR_TEMPLATE_MISSING = createError("template-missing", errors);
+		ERROR_TEMPLATE_IO = createError("template-io", errors);
+		ERROR_TEMPLATE_WORLD = createError("template-world", errors);
 		ERROR_INVALID_LAYOUT = createError("invalid-layout", errors);
 		ERROR_MAZE_MISSING = createError("maze-missing", errors);
 		ERROR_EXIT_MISSING = createError("no-exit-missing", errors);

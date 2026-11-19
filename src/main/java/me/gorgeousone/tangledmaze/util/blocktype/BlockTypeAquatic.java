@@ -82,6 +82,11 @@ public class BlockTypeAquatic extends BlockType {
 	}
 	
 	@Override
+	public boolean hasRandomOrientation() {
+		return isFreelyDirectional || isFreelyOrientable;
+	}
+
+	@Override
 	public Material getType() {
 		return blockData.getMaterial();
 	}

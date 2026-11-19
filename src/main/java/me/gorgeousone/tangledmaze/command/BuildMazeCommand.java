@@ -21,6 +21,7 @@ import org.bukkit.command.CommandSender;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * The command to build the walls, floor or roof of a maze.
@@ -114,30 +115,36 @@ public class BuildMazeCommand extends ArgCommand {
 		return MazePart.WALLS;
 	}
 
+	public BlockPalette deserializeBlockPalette(List<ArgValue> args) throws TextException {
+		return parseBlockPalette(args.stream().map(ArgValue::get).collect(Collectors.toList()));
+	}
+
 	/**
 	 * Converts a list of material strings in the format "count(optional)*material:subId(optional)" into a BlockPalette.
 	 * @param stringArgs the list of strings provided by the command sender
 	 * @return the BlockPalette created from the strings
 	 * @throws TextException if the strings are not in the correct format
 	 */
-	public BlockPalette deserializeBlockPalette(List<ArgValue> stringArgs) throws TextException {
+	public static BlockPalette parseBlockPalette(List<String> stringArgs) throws TextException {
 		BlockPalette palette = new BlockPalette();
 		
-		for (ArgValue input : stringArgs) {
-			String inputString = input.get();
+		for (String inputString : stringArgs) {
 			int count = 1;
 			String materialString;
 			
 			if (inputString.contains("*")) {
-				String[] stringParts = inputString.split("\\*");
+				String[] stringParts = inputString.split("\\*", -1);
 				
-				if (stringParts.length < 1 || !MathUtil.isInt(stringParts[0])) {
-					throw new IllegalArgumentException("invalid input: " + inputString);
+				if (stringParts.length != 2 || !MathUtil.isInt(stringParts[0])) {
+					throw new TextException(Message.ERROR_INVALID_BLOCK_NAME, new Placeholder("block", inputString));
 				}
 				count = Integer.parseInt(stringParts[0]);
 				materialString = stringParts[1];
 			} else {
 				materialString = inputString;
+			}
+			if (materialString.isEmpty()) {
+				throw new TextException(Message.ERROR_INVALID_BLOCK_NAME, new Placeholder("block", inputString));
 			}
 			try {
 				BlockType blockType = BlockType.get(materialString, true);
@@ -165,7 +172,7 @@ public class BuildMazeCommand extends ArgCommand {
 		if (tabbedArg.contains("*")) {
 			String[] stringParts = tabbedArg.split("\\*");
 			
-			if (stringParts.length < 1 || stringParts.length > 2 || !MathUtil.isInt(stringParts[0])) {
+			if (stringParts.length != 2 || stringParts.length > 2 || !MathUtil.isInt(stringParts[0])) {
 				return tabList;
 			}
 			factorString = stringParts[0] + "*";

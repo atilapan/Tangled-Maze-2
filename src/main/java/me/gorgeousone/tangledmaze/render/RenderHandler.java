@@ -246,6 +246,13 @@ public class RenderHandler implements Listener {
 		displayMaze(session, maze);
 	}
 	
+	public void hideSolution(UUID playerId) {
+		RenderSession session = getPlayerRender(playerId);
+		if (session != null) {
+			session.removeLayer(MAZE_SOLUTION_LAYER, true);
+		}
+	}
+
 	public void displayMazeSolution(RenderSession session, MazeMap mazeMap, Collection<GridCell> solution) {
 		Map<Vec2, Integer> blocks = new HashMap<>();
 		
@@ -259,6 +266,7 @@ public class RenderHandler implements Listener {
 				}
 			}
 		}
+		session.removeLayer(MAZE_SOLUTION_LAYER, true);
 		session.addLayer(MAZE_SOLUTION_LAYER, blocks, MAZE_SOLUTION_MAT);
 	}
 	
@@ -267,6 +275,7 @@ public class RenderHandler implements Listener {
 		for (Vec2 column : solution) {
 			blocks.put(column, map.getY(column));
 		}
+		session.removeLayer(MAZE_SOLUTION_LAYER, true);
 		session.addLayer(MAZE_SOLUTION_LAYER, blocks, MAZE_SOLUTION_MAT);
 	}
 

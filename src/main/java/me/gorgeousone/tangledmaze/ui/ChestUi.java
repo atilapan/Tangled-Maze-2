@@ -34,11 +34,15 @@ public class ChestUi {
 		radioHighlights = new HashMap<>();
 	}
 
+	public void setItem(int slot, ItemStack item) {
+		inventory.setItem(slot, item);
+	}
+
 	public void setItem(int slot, ItemStack item, Consumer<Player> clickAction) {
 		if (slot < 0 || slot >= rows * 9) {
 			throw new IllegalArgumentException(String.format("%d is outside 0 and %d inventory slots", slot, rows * 9 - 1));
 		}
-		inventory.setItem(slot, item);
+		setItem(slot, item);
 		clickActions.put(slot, clickAction);
 	}
 
@@ -73,8 +77,8 @@ public class ChestUi {
 		}
 	}
 
-	public void open(Player player) {
-		player.openInventory(inventory);
+	public Inventory getInventory() {
+		return inventory;
 	}
 
 	public void addRadio(int... slots) {

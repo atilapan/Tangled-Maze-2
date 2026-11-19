@@ -8,6 +8,7 @@ import me.gorgeousone.tangledmaze.command.BuildMazeCommand;
 import me.gorgeousone.tangledmaze.command.CutClipCommand;
 import me.gorgeousone.tangledmaze.command.GetWandCommand;
 import me.gorgeousone.tangledmaze.command.MazeTypeCommand;
+import me.gorgeousone.tangledmaze.command.MazeTemplateCommand;
 import me.gorgeousone.tangledmaze.command.HelpCommand;
 import me.gorgeousone.tangledmaze.loot.LootRemoveCommand;
 import me.gorgeousone.tangledmaze.loot.LootRespawnCommand;
@@ -29,6 +30,7 @@ import me.gorgeousone.tangledmaze.listener.ChangeWorldListener;
 import me.gorgeousone.tangledmaze.listener.ClickListener;
 import me.gorgeousone.tangledmaze.listener.PlayerQuitListener;
 import me.gorgeousone.tangledmaze.listener.UiListener;
+import me.gorgeousone.tangledmaze.maze.MazeTemplateStore;
 import me.gorgeousone.tangledmaze.loot.LootHandler;
 import me.gorgeousone.tangledmaze.loot.UnbuildListener;
 import me.gorgeousone.tangledmaze.ui.UiHandler;
@@ -57,6 +59,7 @@ public final class TangledMazePlugin extends JavaPlugin {
 	private RenderHandler renderHandler;
 	private BuildHandler buildHandler;
 	private UiHandler uiHandler;
+	private MazeTemplateStore templates;
 	private LootHandler lootHandler;
 	private ConfigSettings settings;
 	private ParentCommand mazeCmd;
@@ -70,7 +73,8 @@ public final class TangledMazePlugin extends JavaPlugin {
 		toolHandler = new ToolHandler(sessionHandler);
 		renderHandler = new RenderHandler(this, sessionHandler);
 		buildHandler = new BuildHandler(this, sessionHandler);
-		uiHandler = new UiHandler(toolHandler);
+		templates = new MazeTemplateStore(getDataFolder().toPath().resolve("templates"));
+		uiHandler = new UiHandler(this, toolHandler, sessionHandler, renderHandler, templates);
 
 		hookLootChestPlugin();
 		registerListeners();
@@ -141,6 +145,7 @@ public final class TangledMazePlugin extends JavaPlugin {
 		mazeCmd.addChild(new CutClipCommand(sessionHandler, toolHandler));
 		mazeCmd.addChild(new UndoCommand(sessionHandler));
 		mazeCmd.addChild(new SettingsCommand(sessionHandler));
+		mazeCmd.addChild(new MazeTemplateCommand(sessionHandler, templates, toolHandler, getLogger()));
 		mazeCmd.addChild(new BuildMazeCommand(sessionHandler, buildHandler, toolHandler));
 		mazeCmd.addChild(new UnbuildMazeCommand(sessionHandler, buildHandler));
 		mazeCmd.addChild(new TeleportCommand(sessionHandler, renderHandler));
@@ -171,7 +176,6 @@ public final class TangledMazePlugin extends JavaPlugin {
 
 	private void loadLanguage() {
 		Message.loadLanguage(ConfigUtil.loadConfig("language", this));
-		uiHandler.reloadLanguage();
 	}
 
 	private void checkForUpdates() {

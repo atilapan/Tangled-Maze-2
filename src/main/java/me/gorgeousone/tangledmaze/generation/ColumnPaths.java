@@ -12,7 +12,7 @@ import java.util.function.Consumer;
 
 /** The carved sectors and their connections. Each anchor expands to a full-width square of columns. */
 final class ColumnPaths {
-	private final int width;
+	final int width;
 	final int radialCrossingMode;
 	int radialCrossingCount;
 	final Map<Vec2, Opening> exits = new LinkedHashMap<>();
@@ -49,11 +49,13 @@ final class ColumnPaths {
 
 	static final class Opening {
 		final Section section;
+		final Vec2 anchor;
 		final Set<Vec2> approach;
 		final Set<Vec2> rimColumns;
 
-		Opening(Section section, Set<Vec2> approach, Set<Vec2> rimColumns) {
+		Opening(Section section, Vec2 anchor, Set<Vec2> approach, Set<Vec2> rimColumns) {
 			this.section = section;
+			this.anchor = anchor;
 			this.approach = approach;
 			this.rimColumns = rimColumns;
 		}

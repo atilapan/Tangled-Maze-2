@@ -31,6 +31,57 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ThetaLayoutTest {
 	@Test
+	void staggeredDividersBreakUpLongRadialWalls() {
+		MazeSettings settings = defaultSettings();
+		settings.setValue(MazeProperty.PATH_WIDTH, 5);
+		settings.setValue(MazeProperty.WALL_WIDTH, 3);
+		settings.setValue(MazeProperty.CURLINESS, 10);
+		for (int seed : new int[] {1024, 1234}) {
+			settings.setValue(MazeProperty.SEED, seed);
+			MazeMap map = circle(241, 21);
+			generate(map, Arrays.asList(new Vec2(120, 0), new Vec2(10, 0)), settings);
+			assertTrue(map.getRadialCrossingCount() > 0);
+			for (int direction = 0; direction < 720; direction++) {
+				double angle = direction * Math.PI / 360;
+				int length = 0;
+				for (int radius = 15; radius < 117; radius++) {
+					int x = (int) Math.round(radius * Math.cos(angle));
+					int z = (int) Math.round(radius * Math.sin(angle));
+					length = map.getType(x, z) == AreaType.WALL ? length + 1 : 0;
+					assertTrue(length < 40, "Dividers should not form a wall across many rings at seed " + seed);
+				}
+			}
+		}
+	}
+
+	@Test
+	void solutionLeavesUnusedSectorTailsUnpainted() {
+		ColumnPaths paths = new ColumnPaths(3, 0);
+		ColumnPaths.Section sector = new ColumnPaths.Section(0);
+		for (int x = 0; x < 18; x++) {
+			paths.forEachColumn(new Vec2(x, 0), sector.columns::add);
+		}
+		Vec2 start = new Vec2(5, -3);
+		Vec2 end = new Vec2(11, -3);
+		for (Vec2 anchor : Arrays.asList(start, end)) {
+			Set<Vec2> approach = new HashSet<>();
+			for (int z = -3; z <= 0; z++) {
+				approach.add(new Vec2(anchor.getX(), z));
+			}
+			paths.exits.put(anchor, new ColumnPaths.Opening(sector, anchor, approach, Collections.emptySet()));
+		}
+
+		Set<Vec2> solution = MazeSolver.findColumnSolution(paths);
+		for (int x = 5; x <= 13; x++) {
+			for (int z = 0; z < 3; z++) {
+				assertTrue(solution.contains(new Vec2(x, z)));
+			}
+		}
+		assertFalse(solution.contains(new Vec2(4, 0)));
+		assertFalse(solution.contains(new Vec2(14, 0)));
+	}
+
+	@Test
 	void solidCoreAndOneBlockOpeningsOnAnEvenDiameter() {
 		MazeMap map = circle(40, 0);
 		Vec2 east = new Vec2(19, 0);
@@ -625,7 +676,7 @@ class ThetaLayoutTest {
 		ColumnPaths paths = map.getColumnPaths();
 		Set<Vec2> reached = new HashSet<>();
 		Deque<Vec2> pending = new ArrayDeque<>();
-		Vec2 start = paths.exits.values().iterator().next().section.anchors.get(0);
+		Vec2 start = paths.exits.values().iterator().next().anchor;
 		assertTrue(walkable.contains(start));
 		reached.add(start);
 		pending.add(start);
@@ -639,8 +690,7 @@ class ThetaLayoutTest {
 			}
 		}
 		for (ColumnPaths.Opening opening : paths.exits.values()) {
-			assertTrue(reached.containsAll(opening.section.anchors), "The solution must cover the full sector at the opening.");
-			assertTrue(reached.containsAll(opening.approach), "A full-width route must reach the rim approach.");
+			assertTrue(reached.contains(opening.anchor), "A full-width route must reach the rim approach.");
 		}
 		if (solution == null) {
 			Set<ColumnPaths.Section> sections = new HashSet<>();

@@ -21,6 +21,7 @@ help-pages:
         room-count: number of rooms attempted to be built in the maze
         room-size: maximum width of rooms in blocks (sizes are random)
         seed: a number to lock in the layout of a maze, so it always generates with the same paths. Use 0 as seed to make your maze random again.
+    template-command: 'Click Load beside a saved preset. Use /maze template create, show, load, update, or delete followed by its name.'
     undo-command: Undo the last change to your maze layout like adding or cutting away a clipboard.
     build-command: Builds your maze. Type in names of blocks to build with, e.g.\n&e/maze build 5*oak_leaves 2*oak_log[axis=y] glowstone&a \nUse the flags -floor or -roof to build different parts of the maze.
     unbuild-command: Deconstructs your maze. Use the flags -floor or -roof to unbuild different parts of the maze.
@@ -45,6 +46,17 @@ infos:
     maze-not-built: Please build the maze first (without -roof or -floor flag).
     maze-not-editable: Cannot perform this action while your maze is built. /maze unbuild
     maze-build: Built your maze part with %count% blocks.
+    template-list: Your maze templates
+    template-empty: No templates yet. Use /maze template create <name>.
+    template-created: Saved maze template %name%.
+    template-updated: Updated maze template %name%.
+    template-deleted: Deleted maze template %name%.
+    template-loaded: Loaded %name%. Use /maze build to generate a fresh maze.
+    template-loaded-no-maze: Loaded %name%. Select an area and use /maze start before building. Update the template to save that area.
+    template-loaded-no-exits: Loaded %name%. Mark at least one opening before using /maze build.
+    template-saved-selection: Includes a selection in %world%.
+    template-details: '%name% uses the %type% maze type.'
+    template-palette: '%part% palette %materials%'
     no-maze-to-unbuild: No maze found to remove.
     maze-single-exit: This maze only has one exit. It can't be solved.
     loot-plugin-not-found: 'Loot chests can not be used because LootChest plugin was not found. Download at:\nhttps://www.spigotmc.org/resources/lootchest.61564/'
@@ -53,6 +65,11 @@ infos:
     loot-remove: Removed %count% loot chests.
 errors:
     invalid-maze-type: Choose grid or theta.
+    template-name: Use 1 to 32 letters, digits, underscores, or hyphens, starting with a letter or digit.
+    template-exists: Template %name% already exists. Use /maze template update %name%.
+    template-missing: No maze template named %name%.
+    template-io: Could not read or save your maze templates. Check the server log for details.
+    template-world: Go to %world% to load this template at its saved location.
     invalid-layout: '%reason%'
     missing-permission: You do not have the permission for this command.
     clipboard-missing: No clipboard selected with the maze wand. /maze wand

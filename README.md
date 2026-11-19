@@ -32,6 +32,16 @@ Use `/maze setting r <0-100>` to adjust the river factor. R defaults to 90. High
 
 A full circle has a solid core. One marked inner opening makes the center a destination. Multiple marked inner openings connect to the same central area. Use `/maze type grid` to switch an editable maze back to the rectangular passage layout.
 
+## Maze templates
+
+Right-click with the maze wand to open the menu. **Maze Settings** edits the generator type, dimensions, and palettes. **Maze Templates** lets you save, inspect, load, overwrite, or delete a private template. The menu prompts for names and weighted block lists in chat. After loading a template with a saved selection, click **Build walls**. Use **Show solution** and **Hide solution** to control your own solution overlay.
+
+Use `/maze template create <name>` to save your current maze type, generation settings such as wall height and path width, and weighted wall, floor, and roof palettes. Templates are saved per player and survive server restarts. An unset floor or roof palette uses the saved wall palette when that part is built.
+
+Run `/maze template` or `/maze template list`, click **Load**, then run `/maze build` on your started maze with its marked openings. You can also use `/maze template load <name>`. Each load sets the seed to 0 for fresh generation. Templates also save the active maze area and its marked openings at their original location. Save or update the preset after marking its openings, then load it in the same world to rebuild. Templates saved before this feature need to be updated once with the desired area.
+
+Use `/maze template show <name>` to inspect a preset, `/maze template update <name>` to replace it with your current settings, or `/maze template delete <name>` to remove it.
+
 ## Development
 
 To compile the jar directly to the `server/plugins` folder, the pom.xml makes use of a user specific maven property defined in `~/.m2/settings.xml`:

@@ -150,13 +150,14 @@ final class ThetaLayout {
 		Ring[] rings = new Ring[ringCount];
 		double arcLength = (minBand + wallWidth) * (6.5 - curliness / 3.0);
 		double rotation = random.nextDouble() * FULL_TURN;
+		Random phases = new Random(Double.doubleToLongBits(rotation));
 		Map<Long, Set<Vec2>> floors = new HashMap<>();
 		for (int ring = 0; ring < ringCount; ring++) {
 			double inner = start + pitch * ring;
 			double outer = inner + pitch - wallWidth;
 			// Size each sector at its narrow edge. Outer rings get more sectors as their circumference grows.
 			int sectors = Math.max(2, (int) (FULL_TURN * inner / arcLength));
-			double offset = rotation + (ring % 2 == 0 ? 0.25 : 0.75) * FULL_TURN / sectors;
+			double offset = staggerDividers(rings, ring, inner, sectors, rotation + phases.nextDouble() * FULL_TURN / sectors);
 			rings[ring] = new Ring(inner, outer, sectors, offset, wallWidth);
 		}
 		Crossing[] crossings = pickCrossings(rings, crossingLimit);
@@ -353,6 +354,36 @@ final class ThetaLayout {
 			edge.a.edges.add(edge);
 			edge.b.edges.add(edge);
 		}
+	}
+
+	private double staggerDividers(Ring[] rings, int ring, double inner, int sectors, double start) {
+		double step = FULL_TURN / sectors;
+		double extent = Math.asin(Math.min(1, wallWidth / (2 * inner))) + 1 / inner;
+		double bestOffset = start;
+		double bestOverlap = Double.POSITIVE_INFINITY;
+		for (int phase = 0; phase < 12; phase++) {
+			double offset = start + phase * step / 12;
+			double overlap = 0;
+			for (int sector = 0; sector < sectors; sector++) {
+				double angle = offset + sector * step;
+				double adjacent = ring == 0 ? 0 : dividerOverlap(rings[ring - 1], angle, extent);
+				overlap += adjacent;
+				if (ring > 1) {
+					// Give extra weight to a divider that would extend an existing wall through a third ring.
+					double earlier = dividerOverlap(rings[ring - 2], angle, extent);
+					overlap += 3 * Math.min(adjacent, earlier);
+				}
+			}
+			if (overlap < bestOverlap) {
+				bestOffset = offset;
+				bestOverlap = overlap;
+			}
+		}
+		return bestOffset;
+	}
+
+	private static double dividerOverlap(Ring band, double angle, double extent) {
+		return Math.max(0, band.dividerHalfAngle + extent - band.distanceToDivider(band.sector(angle)));
 	}
 
 	private Crossing[] pickCrossings(Ring[] rings, int limit) {
@@ -818,7 +849,7 @@ final class ThetaLayout {
 		Set<Vec2> entranceColumns = columns(approachAnchors);
 		entranceColumns.addAll(opening);
 		occupy(entranceColumns, new Passage(approach.cell, approach.cell));
-		paths.exits.put(exit, new ColumnPaths.Opening(approach.cell.section, approachAnchors, opening));
+		paths.exits.put(exit, new ColumnPaths.Opening(approach.cell.section, approach.anchor, approachAnchors, opening));
 	}
 
 	// The flat cross-section ends at different depths along a stepped circular rim.
