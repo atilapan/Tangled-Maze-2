@@ -8,6 +8,7 @@ import me.gorgeousone.tangledmaze.clip.Clip;
 import me.gorgeousone.tangledmaze.data.Message;
 import me.gorgeousone.tangledmaze.generation.GridCell;
 import me.gorgeousone.tangledmaze.generation.MazeMap;
+import me.gorgeousone.tangledmaze.generation.InvalidLayoutException;
 import me.gorgeousone.tangledmaze.maze.MazeBackup;
 import me.gorgeousone.tangledmaze.util.BlockVec;
 import me.gorgeousone.tangledmaze.util.Direction;
@@ -109,6 +110,11 @@ public class LootHandler {
 			throw new TextException(Message.INFO_MAZE_NOT_BUILT);
 		}
 		MazeBackup backup = sessionHandler.getBackup(maze);
+		try {
+			backup.createMazeMapIfAbsent();
+		} catch (InvalidLayoutException ex) {
+			throw new TextException(Message.ERROR_INVALID_LAYOUT, new Placeholder("reason", ex.getMessage()));
+		}
 		MazeMap mazeMap = backup.getMazeMap();
 
 		//list all locations blocked by already placed chests

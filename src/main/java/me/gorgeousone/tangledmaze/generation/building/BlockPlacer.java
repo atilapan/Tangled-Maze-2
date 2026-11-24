@@ -2,30 +2,25 @@ package me.gorgeousone.tangledmaze.generation.building;
 
 import me.gorgeousone.tangledmaze.util.BlockVec;
 import me.gorgeousone.tangledmaze.util.MaterialUtil;
-import me.gorgeousone.tangledmaze.util.blocktype.BlockLocType;
 import me.gorgeousone.tangledmaze.util.blocktype.BlockType;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.scheduler.BukkitRunnable;
 
-import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Set;
-import java.util.function.Consumer;
 
 public final class BlockPlacer extends BukkitRunnable {
 	
-	private final Set<BlockLocType> backupBlocks = new HashSet<>();
-	
 	private final World world;
 	private final BlockPalette palette;
-	private final Consumer<Set<BlockLocType>> callback;
+	private final Runnable callback;
 	private final int blocksPerTick;
 	private final Iterator<BlockVec> blockIter;
 	
 	public BlockPlacer(World world,
 	                   Set<BlockVec> blocks,
-	                   BlockPalette palette, int blocksPerTick, Consumer<Set<BlockLocType>> callback) {
+	                   BlockPalette palette, int blocksPerTick, Runnable callback) {
 		this.world = world;
 		this.callback = callback;
 		this.palette = palette;
@@ -47,7 +42,7 @@ public final class BlockPlacer extends BukkitRunnable {
 			}
 		}
 		if (callback != null) {
-			callback.accept(backupBlocks);
+			callback.run();
 			this.cancel();
 		}
 	}
@@ -57,7 +52,7 @@ public final class BlockPlacer extends BukkitRunnable {
 		
 		if (MaterialUtil.canBeReplaced(block.getType())) {
 			BlockType type = palette.getRndBlock();
-			backupBlocks.add(new BlockLocType(block.getLocation(), type).updateBlock(false));
+			type.updateBlock(block, false);
 		}
 	}
 	

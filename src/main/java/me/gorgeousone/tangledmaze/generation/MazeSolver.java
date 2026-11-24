@@ -6,9 +6,12 @@ import me.gorgeousone.tangledmaze.util.Direction;
 import me.gorgeousone.tangledmaze.util.Vec2;
 
 import java.util.ArrayDeque;
+import java.util.Arrays;
+import java.util.Collection;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -17,7 +20,7 @@ import java.util.stream.Collectors;
 public abstract class MazeSolver {
 
 	/**
-	 * Returns Set of grid ells forming a path between all exits of a maze
+	 * Returns grid cells forming a path between all exits of a maze.
 	 */
 	public static Set<GridCell> findSolvingPath(GridMap gridMap) {
 		Set<GridCell> solutionPath = new HashSet<>();
@@ -34,14 +37,28 @@ public abstract class MazeSolver {
 		solutionPath = iterativeSearch(gridMap, start, new HashSet<>(goals));
 		solutionPath.addAll(goals);
 
-		//add exit segments to path solution for rendering the blocks
+		addExitSegments(solutionPath, exits);
+		return solutionPath;
+	}
+
+	public static Set<GridCell> findGridSolutions(GridMap map, int count) {
+		if (count == 1) {
+			return findSolvingPath(map);
+		}
+		Set<GridCell> solution = new HashSet<>();
+		GridAlternatives.routes(map).walk(count, solution::addAll);
+		addExitSegments(solution, map.getExits());
+		return solution;
+	}
+
+	private static void addExitSegments(Set<GridCell> solutionPath, List<ExitSegment> exits) {
+		// Exit segments may extend beyond their junctions.
 		int i = 0;
 		for (ExitSegment exit : exits) {
 			--i;
 			//create any negative grid pos to prevent hash clash
 			solutionPath.add(new GridCell(exit.getMin(), exit.getMax().clone().sub(exit.getMin()), new Vec2(-1, i)));
 		}
-		return solutionPath;
 	}
 	
 	/** Returns the full-width routes between all exits. */
@@ -55,9 +72,62 @@ public abstract class MazeSolver {
 			return solution;
 		}
 
-		Set<Vec2> floor = findRouteFloor(paths);
-		Vec2 start = paths.exits.values().iterator().next().anchor;
-		Set<Vec2> goals = paths.exits.values().stream().map(opening -> opening.anchor)
+		drawColumnSolution(paths, paths.exits.values(), findRouteFloor(paths), solution);
+		return solution;
+	}
+
+	public static Set<Vec2> findColumnSolutions(MazeMap map, int count) {
+		if (count == 1) {
+			return findColumnSolution(map);
+		}
+		ColumnPaths paths = map.getColumnPaths();
+		Set<Vec2> solution = new HashSet<>();
+		ColumnPaths.Opening[] openings = paths.exits.values().toArray(new ColumnPaths.Opening[0]);
+		columnRoutes(paths).walk(count, route -> {
+			Set<Vec2> floor = new HashSet<>();
+			for (ColumnPaths.Opening opening : openings) {
+				opening.approach.forEach(anchor -> paths.forEachColumn(anchor, floor::add));
+			}
+			ColumnPaths.Section previous = null;
+			for (ColumnPaths.Section section : route) {
+				floor.addAll(section.columns);
+				if (previous != null) {
+					floor.addAll(section.connections.get(previous));
+				}
+				previous = section;
+			}
+			drawColumnSolution(paths, Arrays.asList(openings), floor, solution);
+		});
+		return solution;
+	}
+
+	static SolutionRoutes<ColumnPaths.Section> columnRoutes(ColumnPaths paths) {
+		if (paths.exits.size() != 2) {
+			throw new InvalidLayoutException("Mark exactly two openings to generate multiple solutions.");
+		}
+		Iterator<ColumnPaths.Opening> openings = paths.exits.values().iterator();
+		ColumnPaths.Section start = openings.next().section;
+		SolutionRoutes<ColumnPaths.Section> routes = new SolutionRoutes<>(start, openings.next().section);
+		Set<ColumnPaths.Section> visited = new HashSet<>();
+		Deque<ColumnPaths.Section> pending = new ArrayDeque<>();
+		pending.add(start);
+		visited.add(start);
+		while (!pending.isEmpty()) {
+			ColumnPaths.Section section = pending.removeFirst();
+			for (ColumnPaths.Section neighbor : section.connections.keySet()) {
+				routes.connect(section, neighbor);
+				if (visited.add(neighbor)) {
+					pending.addLast(neighbor);
+				}
+			}
+		}
+		return routes;
+	}
+
+	private static void drawColumnSolution(ColumnPaths paths, Collection<ColumnPaths.Opening> openings,
+	                                       Set<Vec2> floor, Set<Vec2> solution) {
+		Vec2 start = openings.iterator().next().anchor;
+		Set<Vec2> goals = openings.stream().map(opening -> opening.anchor)
 				.collect(Collectors.toSet());
 		Map<Vec2, Vec2> parents = new HashMap<>();
 		Deque<Vec2> pending = new ArrayDeque<>();
@@ -84,7 +154,7 @@ public abstract class MazeSolver {
 		}
 
 		Set<Vec2> traced = new HashSet<>();
-		for (ColumnPaths.Opening opening : paths.exits.values()) {
+		for (ColumnPaths.Opening opening : openings) {
 			if (!parents.containsKey(opening.anchor)) {
 				continue;
 			}
@@ -93,7 +163,6 @@ public abstract class MazeSolver {
 				paths.forEachColumn(step, solution::add);
 			}
 		}
-		return solution;
 	}
 
 	private static boolean leadingEdgeFits(Vec2 anchor, Vec2 delta, int width, Set<Vec2> floor) {

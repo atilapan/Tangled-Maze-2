@@ -6,11 +6,14 @@ import me.gorgeousone.tangledmaze.cmdframework.argument.ArgValue;
 import me.gorgeousone.tangledmaze.cmdframework.command.ArgCommand;
 import me.gorgeousone.tangledmaze.data.Message;
 import me.gorgeousone.tangledmaze.generation.building.BuildHandler;
+import me.gorgeousone.tangledmaze.maze.MazeBackup;
 import me.gorgeousone.tangledmaze.maze.MazePart;
+import me.gorgeousone.tangledmaze.util.text.Placeholder;
 import me.gorgeousone.tangledmaze.util.text.TextException;
 import org.bukkit.command.CommandSender;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
@@ -53,9 +56,23 @@ public class UnbuildMazeCommand extends ArgCommand {
 		} else if (usedFlags.contains("roof")) {
 			mazePart = MazePart.ROOF;
 		}
+		MazePart part = mazePart;
+		if (!sessionHandler.getBackup(maze).hasBlocks(part)) {
+			Message.INFO_MAZE_NOT_BUILT.sendTo(sender);
+			return;
+		}
 		try {
 			setAsync(sender);
-			buildHandler.unbuildMaze(maze, mazePart, () -> finishAsync(sender));
+			buildHandler.unbuildMaze(maze, part, () -> {
+				MazeBackup remaining = sessionHandler.getBackup(maze);
+				if (remaining == null || !remaining.hasBlocks(part)) {
+					Message.INFO_MAZE_PART_UNBUILT.sendTo(sender, new Placeholder("part",
+							part == MazePart.WALLS ? "the maze area" : part.name().toLowerCase(Locale.ROOT)));
+				} else {
+					Message.ERROR_INVALID_LAYOUT.sendTo(sender, new Placeholder("reason", "Could not save restoration. Retry unbuild."));
+				}
+				finishAsync(sender);
+			});
 		} catch (TextException e) {
 			e.sendTextTo(sender);
 			finishAsync(sender);

@@ -20,6 +20,7 @@ public class SessionHandler {
 	private final Map<UUID, Clip> playerMazes;
 	private final Map<UUID, MazeSettings> mazeSettings;
 	private final Map<Clip, MazeBackup> mazeBackups;
+	private final Map<UUID, String> loadedTemplates = new HashMap<>();
 	private final Map<UUID, MazeType> mazeTypes = new HashMap<>();
 	
 	public SessionHandler() {
@@ -34,11 +35,13 @@ public class SessionHandler {
 		playerMazes.clear();
 		mazeSettings.clear();
 		mazeTypes.clear();
+		loadedTemplates.clear();
 		mazeBackups.clear();
 	}
 	
 	public void removePlayer(UUID playerId) {
 		playerClips.remove(playerId);
+		loadedTemplates.remove(playerId);
 		Clip maze = playerMazes.get(playerId);
 		// The active built maze is the handle used by /maze unbuild after reconnecting.
 		if (maze != null && isBuilt(maze)) {
@@ -79,6 +82,16 @@ public class SessionHandler {
 	
 	public void setMazeClip(UUID playerId, Clip clip) {
 		playerMazes.put(playerId, clip);
+		loadedTemplates.remove(playerId);
+	}
+
+	public void setTemplateMaze(UUID sender, Clip clip, String name) {
+		setMazeClip(sender, clip);
+		loadedTemplates.put(sender, name);
+	}
+
+	public String getLoadedTemplate(UUID sender) {
+		return loadedTemplates.get(sender);
 	}
 	
 	public MazeType getMazeType(UUID playerId) {
@@ -88,7 +101,7 @@ public class SessionHandler {
 	public void setMazeType(UUID playerId, MazeType type) {
 		mazeTypes.put(playerId, type);
 		Clip maze = getMazeClip(playerId);
-		if (maze != null) {
+		if (maze != null && maze.isEditable()) {
 			maze.setMazeType(type);
 		}
 	}
@@ -102,7 +115,8 @@ public class SessionHandler {
 	}
 	
 	public boolean isBuilt(Clip maze) {
-		return mazeBackups.containsKey(maze) && mazeBackups.get(maze).getMazeMap() != null;
+		MazeBackup backup = mazeBackups.get(maze);
+		return backup != null && (backup.getMazeMap() != null || !backup.getBuiltParts().isEmpty());
 	}
 	
 	/**
@@ -121,6 +135,37 @@ public class SessionHandler {
 		}
 		return null;
 	}
+
+	public MazeBackup findTemplateBuild(String name) {
+		for (MazeBackup backup : mazeBackups.values()) {
+			if (name.equals(backup.getTemplateName()) && isBuilt(backup.getMaze())) {
+				return backup;
+			}
+		}
+		return null;
+	}
+
+	public MazeBackup findSharedBuildAt(Clip selection) {
+		for (MazeBackup backup : mazeBackups.values()) {
+			Clip maze = backup.getMaze();
+			if (selection.getWorld().equals(maze.getWorld())
+					&& selection.getFill().keySet().equals(maze.getFill().keySet()) && isBuilt(maze)) {
+				return backup;
+			}
+		}
+		return null;
+	}
+
+	public boolean hasOtherBuildAt(Clip selection) {
+		for (Clip maze : mazeBackups.keySet()) {
+			if (maze != selection && selection.getWorld().equals(maze.getWorld())
+					&& selection.getFill().keySet().equals(maze.getFill().keySet()) && isBuilt(maze)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 
 	public MazeBackup getBackup(Clip maze) {
 		return mazeBackups.get(maze);

@@ -31,6 +31,52 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ThetaLayoutTest {
 	@Test
+	void twoThetaSolutionsStaySeparateForLongerWithTheSameSeed() {
+		MazeSettings settings = defaultSettings();
+		settings.setValue(MazeProperty.SEED, 1024);
+		settings.setValue(MazeProperty.PATH_WIDTH, 3);
+		settings.setValue(MazeProperty.WALL_WIDTH, 3);
+		settings.setValue(MazeProperty.CURLINESS, 10);
+		settings.setValue(MazeProperty.SOLUTIONS, 2);
+		List<Vec2> exits = Arrays.asList(new Vec2(80, 0), new Vec2(-80, 0));
+		MazeMap legacy = circle(161, 0);
+		ThetaLayout.generate(legacy, exits, settings, false);
+		MazeMap current = circle(161, 0);
+		generate(current, exits, settings);
+
+		int previous = separateThetaSectors(legacy);
+		int separated = separateThetaSectors(current);
+		assertTrue(separated > previous, "Separate sectors went from " + previous + " to " + separated);
+	}
+
+	private static int separateThetaSectors(MazeMap map) {
+		List<Set<ColumnPaths.Section>> routes = new ArrayList<>();
+		assertEquals(2, MazeSolver.columnRoutes(map.getColumnPaths()).walk(3, route -> routes.add(new HashSet<>(route))));
+		int first = routes.get(0).size();
+		int second = routes.get(1).size();
+		routes.get(0).retainAll(routes.get(1));
+		return Math.min(first, second) - routes.get(0).size();
+	}
+
+	@Test
+	void generatesAndHighlightsExactlyThreeThetaRoutes() {
+		MazeSettings settings = defaultSettings();
+		settings.setValue(MazeProperty.SEED, 1024);
+		settings.setValue(MazeProperty.PATH_WIDTH, 3);
+		settings.setValue(MazeProperty.WALL_WIDTH, 3);
+		settings.setValue(MazeProperty.CURLINESS, 10);
+		settings.setValue(MazeProperty.SOLUTIONS, 3);
+		MazeMap map = circle(161, 0);
+		generate(map, Arrays.asList(new Vec2(80, 0), new Vec2(-80, 0)), settings);
+
+		assertEquals(3, MazeSolver.columnRoutes(map.getColumnPaths()).walk(4, route -> {}));
+		Set<Vec2> single = MazeSolver.findColumnSolution(map);
+		Set<Vec2> all = MazeSolver.findColumnSolutions(map, 3);
+		assertTrue(all.size() > single.size());
+		assertTrue(all.containsAll(single));
+	}
+
+	@Test
 	void staggeredDividersBreakUpLongRadialWalls() {
 		MazeSettings settings = defaultSettings();
 		settings.setValue(MazeProperty.PATH_WIDTH, 5);

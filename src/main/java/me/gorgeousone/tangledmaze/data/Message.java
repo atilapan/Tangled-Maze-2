@@ -16,6 +16,7 @@ public class Message {
 			COMMAND_CUT,
 			COMMAND_LOOT,
 			COMMAND_SETTING,
+			COMMAND_SEED,
 			COMMAND_TEMPLATE,
 			COMMAND_SOLVE,
 			COMMAND_START,
@@ -80,6 +81,21 @@ public class Message {
 			ERROR_MAZE_MISSING,
 			ERROR_MAZE_WRONG_WORLD,
 			ERROR_INVALID_MAZE_TYPE,
+			INFO_MAZE_SEED,
+			INFO_MAZE_PART_BUILT,
+			INFO_MAZE_PART_UNBUILT,
+			INFO_TEMPLATE_ACTIVE,
+			INFO_TEMPLATE_NOT_BUILT,
+			INFO_TEMPLATE_BUILT,
+			INFO_TEMPLATE_BUILT_PARTS,
+			INFO_TEMPLATE_UNBUILT,
+			INFO_TEMPLATE_PARTIAL,
+			INFO_TEMPLATE_SETTINGS_ONLY,
+			ERROR_MAZE_BUSY,
+			ERROR_TEMPLATE_PART,
+			ERROR_TEMPLATE_RESTORE,
+			ERROR_TEMPLATE_SELECTION_REQUIRED,
+			ERROR_TEMPLATE_PLAYER_SELECTION,
 			ERROR_INVALID_LAYOUT;
 
 	public static Text[] helpPages() {
@@ -91,7 +107,8 @@ public class Message {
 				COMMAND_CUT,
 				COMMAND_TOOL,
 				COMMAND_SETTING,
-				COMMAND_TEMPLATE,
+				COMMAND_SEED,
+			COMMAND_TEMPLATE,
 				COMMAND_UNDO,
 				COMMAND_BUILD,
 				COMMAND_UNBUILD,
@@ -131,6 +148,7 @@ public class Message {
 		COMMAND_SETTING.add(createHelpText(ChatColor.YELLOW + "roomcount", helps, "settings.room-count"));
 		COMMAND_SETTING.add(createHelpText(ChatColor.YELLOW + "roomsize", helps, "settings.room-size"));
 
+		COMMAND_SEED = createHelpText("/maze seed", helps, "seed-command");
 		COMMAND_TEMPLATE = createHelpText("/maze template", helps, "template-command");
 		COMMAND_UNDO = createHelpText("/maze undo", helps, "undo-command");
 		COMMAND_BUILD = createHelpText("/maze build [maze part] <blocks>...", helps, "build-command");
@@ -194,6 +212,21 @@ public class Message {
 		ERROR_INVALID_SETTING = createError("invalid-setting", errors);
 		ERROR_INVALID_BLOCK_NAME = createError("invalid-block-name", errors);
 		ERROR_INVALID_BLOCK_PROPERTY = createError("invalid-block-property", errors);
+		INFO_MAZE_SEED = createInfo("maze-seed", infos);
+		INFO_MAZE_PART_BUILT = createInfo("maze-part-built", infos);
+		INFO_MAZE_PART_UNBUILT = createInfo("maze-part-unbuilt", infos);
+		INFO_TEMPLATE_ACTIVE = createInfo("template-active", infos);
+		INFO_TEMPLATE_NOT_BUILT = createInfo("template-not-built", infos);
+		INFO_TEMPLATE_BUILT = createInfo("template-built", infos);
+		INFO_TEMPLATE_BUILT_PARTS = createInfo("template-built-parts", infos);
+		INFO_TEMPLATE_UNBUILT = createInfo("template-unbuilt", infos);
+		INFO_TEMPLATE_PARTIAL = createInfo("template-partial", infos);
+		INFO_TEMPLATE_SETTINGS_ONLY = createInfo("template-settings-only", infos);
+		ERROR_MAZE_BUSY = createError("maze-busy", errors);
+		ERROR_TEMPLATE_PART = createError("template-part", errors);
+		ERROR_TEMPLATE_RESTORE = createError("template-restore", errors);
+		ERROR_TEMPLATE_SELECTION_REQUIRED = createError("template-selection-required", errors);
+		ERROR_TEMPLATE_PLAYER_SELECTION = createError("template-player-selection", errors);
 
 	}
 

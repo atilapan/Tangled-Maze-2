@@ -171,7 +171,7 @@ final class LimitedViewPackets extends PacketListenerAbstract implements Limited
 				}
 				for (int z = Math.max(startZ, region.minZ); z <= Math.min(startZ + 15, region.maxZ); z++) {
 					for (int x = Math.max(startX, region.minX); x <= Math.min(startX + 15, region.maxX); x++) {
-						if (!mask.containsColumn(x, z)) {
+						if (!mask.containsColumn(x, z) || region.lowestMaskedY(x, z) >= startY + maskedHeight) {
 							continue;
 						}
 						// Heightmaps store the first free Y, relative to the bottom of the world.
@@ -197,17 +197,24 @@ final class LimitedViewPackets extends PacketListenerAbstract implements Limited
 		int endX = Math.min(startX + 15, region.maxX);
 		int endY = Math.min(startY + sections.length * 16 - 1, region.maxY);
 		int endZ = Math.min(startZ + 15, region.maxZ);
-		for (int y = Math.max(startY, region.minY); y <= endY; y++) {
-			int sectionIndex = (y - startY) >> 4;
-			BaseChunk section = sections[sectionIndex];
+		int highY = endY - startY;
+		for (int z = Math.max(startZ, region.minZ); z <= endZ; z++) {
 			for (int x = Math.max(startX, region.minX); x <= endX; x++) {
-				for (int z = Math.max(startZ, region.minZ); z <= endZ; z++) {
-					if (mask.contains(x, y, z)) {
-						if (section == null) {
-							sections[sectionIndex] = section = BaseChunk.create();
-						}
-						section.set(x - startX, (y - startY) & 15, z - startZ, blockId);
+				if (!mask.containsColumn(x, z)) {
+					continue;
+				}
+				int firstY = region.lowestMaskedY(x, z);
+				if (firstY > endY) {
+					continue;
+				}
+				int lowY = Math.max(startY, firstY) - startY;
+				for (int y = lowY; y <= highY; y++) {
+					int sectionIndex = y >> 4;
+					BaseChunk section = sections[sectionIndex];
+					if (section == null) {
+						sections[sectionIndex] = section = BaseChunk.create();
 					}
+					section.set(x - startX, y & 15, z - startZ, blockId);
 				}
 			}
 		}

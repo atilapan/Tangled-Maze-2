@@ -23,12 +23,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MazeTemplateStoreTest {
 	@Test
-	void persistsPrivateTemplatesAndRestoresIndependentSettings() throws Exception {
+	void persistsSharedTemplatesAndRestoresIndependentSettings() throws Exception {
 		boolean wasLegacy = VersionUtil.IS_LEGACY_SERVER;
 		VersionUtil.IS_LEGACY_SERVER = true;
 		Path directory = Files.createTempDirectory("tangled-maze-templates-");
 		UUID player = UUID.randomUUID();
-		UUID other = UUID.randomUUID();
 		try {
 			MazeSettings settings = new MazeSettings();
 			settings.setValue(MazeProperty.WALL_HEIGHT, 5);
@@ -45,17 +44,15 @@ class MazeTemplateStoreTest {
 			settings.setPalette(MazePart.FLOOR, floor);
 
 			MazeTemplateStore first = new MazeTemplateStore(directory);
-			assertTrue(first.create(player, "Stone-Theta", MazeTemplate.capture(MazeType.THETA, settings)));
-			assertFalse(first.create(player, "stone-theta", MazeTemplate.capture(MazeType.GRID, settings)));
+			assertTrue(first.create("Stone-Theta", MazeTemplate.capture(MazeType.THETA, settings)));
+			assertFalse(first.create("stone-theta", MazeTemplate.capture(MazeType.GRID, settings)));
 			settings.setValue(MazeProperty.WALL_HEIGHT, 9);
 			settings.setLimitedViewMaskBlock(Material.BRICKS);
 			walls.addBlock(BlockType.get(Material.DIRT), 1);
 
 			MazeTemplateStore reopened = new MazeTemplateStore(directory);
-			assertEquals(Collections.singleton("stone-theta"), reopened.list(player));
-			assertTrue(reopened.list(other).isEmpty());
-			assertNull(reopened.get(other, "stone-theta"));
-			MazeTemplate saved = reopened.get(player, "STONE-THETA");
+			assertEquals(Collections.singleton("stone-theta"), reopened.list());
+			MazeTemplate saved = reopened.get("STONE-THETA");
 			assertEquals(MazeType.THETA, saved.getType());
 			assertNull(saved.getSelection());
 			MazeSettings loaded = saved.createSettings();
@@ -71,17 +68,17 @@ class MazeTemplateStoreTest {
 			loaded.getPalette(MazePart.WALLS).addBlock(BlockType.get(Material.DIRT), 10);
 			assertEquals(7, saved.createSettings().getPalette(MazePart.WALLS).size());
 
-			assertFalse(reopened.update(player, "missing", saved));
-			assertTrue(reopened.update(player, "stone-theta", MazeTemplate.capture(MazeType.GRID, settings)));
-			assertEquals(9, first.get(player, "stone-theta").getValue(MazeProperty.WALL_HEIGHT));
-			assertEquals(MazeType.GRID, first.get(player, "stone-theta").getType());
-			assertEquals(Material.BRICKS, first.get(player, "stone-theta").getLimitedViewMaskBlock());
-			assertTrue(first.delete(player, "STONE-THETA"));
-			assertFalse(reopened.delete(player, "stone-theta"));
-			assertNull(reopened.get(player, "stone-theta"));
+			assertFalse(reopened.update("missing", saved));
+			assertTrue(reopened.update("stone-theta", MazeTemplate.capture(MazeType.GRID, settings)));
+			assertEquals(9, first.get("stone-theta").getValue(MazeProperty.WALL_HEIGHT));
+			assertEquals(MazeType.GRID, first.get("stone-theta").getType());
+			assertEquals(Material.BRICKS, first.get("stone-theta").getLimitedViewMaskBlock());
+			assertTrue(first.delete("STONE-THETA"));
+			assertFalse(reopened.delete("stone-theta"));
+			assertNull(reopened.get("stone-theta"));
 		} finally {
 			VersionUtil.IS_LEGACY_SERVER = wasLegacy;
-			Files.deleteIfExists(directory.resolve(player + ".yml"));
+			Files.deleteIfExists(directory.resolve("global.yml"));
 			Files.deleteIfExists(directory);
 		}
 	}
@@ -110,20 +107,22 @@ class MazeTemplateStoreTest {
 			MazeSettings settings = new MazeSettings();
 			MazeTemplateStore store = new MazeTemplateStore(directory);
 			MazeTemplateSelection selection = MazeTemplateSelection.capture(maze, worldId, "maze-world");
-			assertTrue(store.create(player, "donut", new MazeTemplate(MazeType.THETA, settings, selection)));
+			assertTrue(store.create("donut", new MazeTemplate(MazeType.THETA, settings, selection)));
 
 			maze.getExits().clear();
 			settings.setValue(MazeProperty.WALL_HEIGHT, 7);
-			assertTrue(store.update(player, "donut", MazeTemplate.capture(MazeType.THETA, settings)));
-			File savedFile = directory.resolve(player + ".yml").toFile();
+			assertTrue(store.update("donut", MazeTemplate.capture(MazeType.THETA, settings)));
+			File savedFile = directory.resolve("global.yml").toFile();
 			YamlConfiguration legacy = YamlConfiguration.loadConfiguration(savedFile);
 			legacy.set("donut.settings.limited-view-mask-block", null);
 			legacy.save(savedFile);
-			MazeTemplate saved = new MazeTemplateStore(directory).get(player, "donut");
+			MazeTemplate saved = new MazeTemplateStore(directory).get("donut");
 			assertEquals(Material.STONE, saved.getLimitedViewMaskBlock());
 			assertEquals(7, saved.getValue(MazeProperty.WALL_HEIGHT));
 			assertEquals(worldId, saved.getSelection().getWorldId());
 			assertEquals("maze-world", saved.getSelection().getWorldName());
+			assertEquals(Arrays.asList("World maze-world", "X 0 to 4", "Y 64 to 68", "Z 0 to 4"),
+					saved.getSelection().coordinateLore());
 			Clip restored = new Clip(player, null);
 			saved.getSelection().copyInto(restored);
 			assertEquals(maze.getFill(), restored.getFill());
@@ -136,10 +135,40 @@ class MazeTemplateStoreTest {
 			assertEquals(Arrays.asList(inner, outer), loadedAgain.getExits());
 		} finally {
 			VersionUtil.IS_LEGACY_SERVER = wasLegacy;
-			Files.deleteIfExists(directory.resolve(player + ".yml"));
+			Files.deleteIfExists(directory.resolve("global.yml"));
 			Files.deleteIfExists(directory);
 		}
 	}
+
+	@Test
+	void importsLegacyNamesOnceAndKeepsCollisions() throws Exception {
+		boolean wasLegacy = VersionUtil.IS_LEGACY_SERVER;
+		VersionUtil.IS_LEGACY_SERVER = true;
+		Path directory = Files.createTempDirectory("tangled-maze-global-migration-");
+		File first = directory.resolve(new UUID(0, 1) + ".yml").toFile();
+		File second = directory.resolve(new UUID(0, 2) + ".yml").toFile();
+		try {
+			YamlConfiguration old = new YamlConfiguration();
+			MazeTemplate.capture(MazeType.GRID, new MazeSettings()).writeTo(old.createSection("shared"));
+			old.save(first);
+			MazeTemplate.capture(MazeType.THETA, new MazeSettings()).writeTo(old.createSection("shared"));
+			old.save(second);
+			MazeTemplateStore store = new MazeTemplateStore(directory);
+			assertEquals(MazeType.GRID, store.get("shared").getType());
+			assertEquals(MazeType.THETA, store.get("shared-2").getType());
+			assertEquals(2, store.listTemplates().size());
+			assertTrue(store.delete("shared"));
+			assertNull(new MazeTemplateStore(directory).get("shared"));
+			assertTrue(first.exists() && second.exists());
+		} finally {
+			VersionUtil.IS_LEGACY_SERVER = wasLegacy;
+			Files.deleteIfExists(first.toPath());
+			Files.deleteIfExists(second.toPath());
+			Files.deleteIfExists(directory.resolve("global.yml"));
+			Files.deleteIfExists(directory);
+		}
+	}
+
 
 	@Test
 	void templateNamesAreCaseInsensitiveAndSafeInCommands() {

@@ -25,6 +25,19 @@ public class MazeSettings {
 		blockPalettes.put(MazePart.WALLS, BlockPalette.getDefault());
 	}
 	
+	public MazeSettings copy() {
+		MazeSettings copied = new MazeSettings();
+		copied.properties.putAll(properties);
+		copied.limitedViewMaskBlock = limitedViewMaskBlock;
+		for (MazePart part : blockPalettes.keySet()) {
+			BlockPalette blocks = new BlockPalette();
+			blockPalettes.get(part).getAllBlocks().forEach(entry -> blocks.addBlock(entry.getKey().clone(), entry.getValue()));
+			copied.setPalette(part, blocks);
+		}
+		return copied;
+	}
+
+
 	public int getValue(MazeProperty property) {
 		return properties.get(property);
 	}
@@ -65,7 +78,11 @@ public class MazeSettings {
 
 
 	public void setPalette(MazePart mazePart, BlockPalette palette) {
-		blockPalettes.put(mazePart, palette);
+		if (palette == null && mazePart != MazePart.WALLS) {
+			blockPalettes.remove(mazePart);
+		} else {
+			blockPalettes.put(mazePart, Objects.requireNonNull(palette));
+		}
 	}
 	
 	public BlockPalette getPalette(MazePart mazePart) {

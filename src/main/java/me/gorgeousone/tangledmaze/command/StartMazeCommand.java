@@ -36,8 +36,15 @@ public class StartMazeCommand extends BaseCommand {
 			Message.ERROR_CLIPBOARD_MISSING.sendTo(sender);
 			return;
 		}
-		clip.setMazeType(sessionHandler.getMazeType(playerId));
+		Clip built = sessionHandler.findBuiltMazeAt(clip);
+		if (built == null) {
+			clip.setMazeType(sessionHandler.getMazeType(playerId));
+		} else {
+			clip = built;
+			sessionHandler.setSettings(playerId, sessionHandler.getBackup(built).createSessionSettings());
+		}
 		sessionHandler.setMazeClip(playerId, clip);
+		sessionHandler.setMazeType(playerId, clip.getMazeType());
 		toolHandler.resetClipTool(playerId);
 		Bukkit.getPluginManager().callEvent(new MazeStartEvent(clip));
 	}

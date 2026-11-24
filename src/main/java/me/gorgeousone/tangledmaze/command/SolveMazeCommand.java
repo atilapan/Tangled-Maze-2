@@ -5,9 +5,11 @@ import me.gorgeousone.tangledmaze.clip.Clip;
 import me.gorgeousone.tangledmaze.cmdframework.command.BaseCommand;
 import me.gorgeousone.tangledmaze.data.Message;
 import me.gorgeousone.tangledmaze.generation.GridCell;
+import me.gorgeousone.tangledmaze.generation.InvalidLayoutException;
 import me.gorgeousone.tangledmaze.generation.MazeMap;
 import me.gorgeousone.tangledmaze.generation.MazeSolver;
 import me.gorgeousone.tangledmaze.maze.MazeBackup;
+import me.gorgeousone.tangledmaze.maze.MazeProperty;
 import me.gorgeousone.tangledmaze.render.RenderHandler;
 import me.gorgeousone.tangledmaze.render.RenderSession;
 import me.gorgeousone.tangledmaze.util.text.Placeholder;
@@ -54,6 +56,12 @@ public class SolveMazeCommand extends BaseCommand {
 			return;
 		}
 		MazeBackup backup = sessionHandler.getBackup(maze);
+		try {
+			backup.createMazeMapIfAbsent();
+		} catch (InvalidLayoutException ex) {
+			Message.ERROR_INVALID_LAYOUT.sendTo(sender, new Placeholder("reason", ex.getMessage()));
+			return;
+		}
 		MazeMap mazeMap = backup.getMazeMap();
 		
 		int exitCount = mazeMap.hasColumnLayout() ? mazeMap.getColumnExits().size() : mazeMap.getPathMap().getExits().size();
@@ -61,11 +69,12 @@ public class SolveMazeCommand extends BaseCommand {
 			Message.INFO_MAZE_SINGLE_EXIT.sendTo(sender);
 			return;
 		}
+		int solutions = backup.getSettings().getValue(MazeProperty.SOLUTIONS);
 		RenderSession render = renderHandler.getPlayerRender(playerId);
 		if (mazeMap.hasColumnLayout()) {
-			renderHandler.displayColumnSolution(render, mazeMap, MazeSolver.findColumnSolution(mazeMap));
+			renderHandler.displayColumnSolution(render, mazeMap, MazeSolver.findColumnSolutions(mazeMap, solutions));
 		} else {
-			Set<GridCell> solution = MazeSolver.findSolvingPath(mazeMap.getPathMap());
+			Set<GridCell> solution = MazeSolver.findGridSolutions(mazeMap.getPathMap(), solutions);
 			renderHandler.displayMazeSolution(render, mazeMap, solution);
 		}
 	}

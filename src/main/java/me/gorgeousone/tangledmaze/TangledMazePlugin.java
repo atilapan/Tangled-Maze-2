@@ -5,6 +5,7 @@ import me.gorgeousone.tangledmaze.cmdframework.command.ParentCommand;
 import me.gorgeousone.tangledmaze.cmdframework.handler.CommandHandler;
 import me.gorgeousone.tangledmaze.command.AddClipCommand;
 import me.gorgeousone.tangledmaze.command.BuildMazeCommand;
+import me.gorgeousone.tangledmaze.command.BuildSeedCommand;
 import me.gorgeousone.tangledmaze.command.CutClipCommand;
 import me.gorgeousone.tangledmaze.command.GetWandCommand;
 import me.gorgeousone.tangledmaze.command.MazeTypeCommand;
@@ -77,7 +78,8 @@ public final class TangledMazePlugin extends JavaPlugin {
 		limitedView = new LimitedView(this);
 		limitedView.enable();
 		buildHandler = new BuildHandler(this, sessionHandler, limitedView);
-		templates = new MazeTemplateStore(getDataFolder().toPath().resolve("templates"));
+		Bukkit.getWorlds().forEach(buildHandler::restore);
+		templates = new MazeTemplateStore(getDataFolder().toPath().resolve("templates"), getLogger());
 		uiHandler = new UiHandler(this, toolHandler, sessionHandler, renderHandler, templates);
 
 		hookLootChestPlugin();
@@ -127,6 +129,7 @@ public final class TangledMazePlugin extends JavaPlugin {
 	private void registerListeners() {
 		PluginManager manager = Bukkit.getPluginManager();
 		manager.registerEvents(renderHandler, this);
+		manager.registerEvents(buildHandler, this);
 		manager.registerEvents(new ClickListener(this, sessionHandler, toolHandler, renderHandler, uiHandler), this);
 		manager.registerEvents(new PlayerQuitListener(sessionHandler, renderHandler, toolHandler, uiHandler), this);
 		manager.registerEvents(new BlockChangeListener(this, sessionHandler), this);
@@ -150,7 +153,8 @@ public final class TangledMazePlugin extends JavaPlugin {
 		mazeCmd.addChild(new CutClipCommand(sessionHandler, toolHandler));
 		mazeCmd.addChild(new UndoCommand(sessionHandler));
 		mazeCmd.addChild(new SettingsCommand(sessionHandler));
-		mazeCmd.addChild(new MazeTemplateCommand(sessionHandler, templates, toolHandler, getLogger()));
+		mazeCmd.addChild(new BuildSeedCommand(sessionHandler));
+		mazeCmd.addChild(new MazeTemplateCommand(sessionHandler, templates, toolHandler, buildHandler, getLogger()));
 		mazeCmd.addChild(new BuildMazeCommand(sessionHandler, buildHandler, toolHandler));
 		mazeCmd.addChild(new UnbuildMazeCommand(sessionHandler, buildHandler));
 		mazeCmd.addChild(new TeleportCommand(sessionHandler, renderHandler));

@@ -6,12 +6,15 @@ import me.gorgeousone.tangledmaze.generation.MazeMap;
 import me.gorgeousone.tangledmaze.generation.MazeMapFactory;
 import me.gorgeousone.tangledmaze.util.BlockUtil;
 import me.gorgeousone.tangledmaze.util.BlockVec;
-import me.gorgeousone.tangledmaze.util.VersionUtil;
 import me.gorgeousone.tangledmaze.util.blocktype.BlockLocType;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -20,7 +23,10 @@ import java.util.stream.Collectors;
  */
 public class MazeBackup {
 	
-	private final String versionString;
+	private final UUID id;
+	private String templateName;
+	private final int requestedSeed;
+	private final boolean preferSeparatedSolutions;
 	
 	private final Clip maze;
 	private final MazeSettings settings;
@@ -30,14 +36,39 @@ public class MazeBackup {
 	private Map<String, BlockVec> lootLocations;
 
 	public MazeBackup(Clip maze, MazeSettings settings) {
+		this(UUID.randomUUID(), maze, settings, settings.getValue(MazeProperty.SEED), true);
+	}
+
+	MazeBackup(UUID id, Clip maze, MazeSettings settings, int requestedSeed, boolean preferSeparatedSolutions) {
+		this.id = id;
+		this.requestedSeed = requestedSeed;
+		this.preferSeparatedSolutions = preferSeparatedSolutions;
 		this.maze = maze;
-		this.settings = settings;
-		this.versionString = VersionUtil.PLUGIN_VERSION.toString();
+		this.settings = settings.copy();
+		if (this.settings.getValue(MazeProperty.SEED) == 0) {
+			this.settings.setValue(MazeProperty.SEED, ThreadLocalRandom.current().nextInt(1, Integer.MAX_VALUE));
+		}
 		partBlockLocs = new HashMap<>();
-		partBlocksTypes = new HashMap<>();
+		partBlocksTypes = new LinkedHashMap<>();
 		lootLocations = new HashMap<>();
 	}
 	
+	public String getTemplateName() {
+		return templateName;
+	}
+
+	public void setTemplateName(String templateName) {
+		this.templateName = templateName;
+	}
+
+	public int getResolvedSeed() {
+		return settings.getValue(MazeProperty.SEED);
+	}
+
+	public UUID getId() {
+		return id;
+	}
+
 	public Clip getMaze() {
 		return maze;
 	}
@@ -46,9 +77,25 @@ public class MazeBackup {
 		return settings;
 	}
 	
-	public void createMazeMapIfAbsent(MazeSettings settings) {
+	public MazeSettings createSessionSettings() {
+		MazeSettings session = settings.copy();
+		session.setValue(MazeProperty.SEED, requestedSeed);
+		return session;
+	}
+
+	int getRequestedSeed() {
+		return requestedSeed;
+	}
+
+
+	boolean prefersSeparatedSolutions() {
+		return preferSeparatedSolutions;
+	}
+
+	public void createMazeMapIfAbsent() {
 		if (null == mazeMap) {
-			this.mazeMap = MazeMapFactory.createMazeMapOf(maze, settings, BlockUtil.getWorldMinHeight(maze.getWorld()));
+			this.mazeMap = MazeMapFactory.createMazeMapOf(maze, settings, BlockUtil.getWorldMinHeight(maze.getWorld()),
+					preferSeparatedSolutions);
 		}
 	}
 	
@@ -71,7 +118,7 @@ public class MazeBackup {
 	public Set<BlockLocType> getAllBlocks() {
 		return partBlocksTypes.values().stream()
 				.flatMap(Set::stream)
-				.collect(Collectors.toSet());
+				.collect(Collectors.toCollection(LinkedHashSet::new));
 	}
 
 	public Set<BlockLocType> getBlocks(MazePart mazePart) {
@@ -86,6 +133,11 @@ public class MazeBackup {
 		partBlocksTypes.putIfAbsent(mazePart, backupBlocks);
 	}
 	
+	public void replaceBlocks(MazePart part, Set<BlockLocType> blocks) {
+		partBlocksTypes.put(part, blocks);
+	}
+
+
 	public boolean hasBlocks(MazePart mazePart) {
 		return partBlocksTypes.containsKey(mazePart);
 	}

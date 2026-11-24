@@ -42,7 +42,7 @@ public class BlockLocType {
 		BlockLocType that = (BlockLocType) o;
 		return Objects.equals(location.getWorld(), that.location.getWorld()) &&
 		       location.getBlockX() == that.location.getBlockX() &&
-		       location.getBlockY() == that.location.getBlockZ() &&
+		       location.getBlockY() == that.location.getBlockY() &&
 		       location.getBlockZ() == that.location.getBlockZ();
 	}
 	

@@ -18,7 +18,8 @@ public enum MazeProperty {
 	ROOM_COUNT(0, 100, 0),
 	ROOM_SIZE(15, 65, 3),
 	SEED(0, 2147483647, 0),
-	LIMITED_VIEW(0, 3, 0);
+	LIMITED_VIEW(0, 3, 0),
+	SOLUTIONS(1, 16);
 	
 	private final int maxVal;
 	private final int minVal;
@@ -48,6 +49,24 @@ public enum MazeProperty {
 
 	public String textName() {
 		return toString().toLowerCase().replace("_", " ");
+	}
+
+	public String valueLabel(int value) {
+		switch (this) {
+			case LIMITED_VIEW:
+				switch (value) {
+					case 1: return "Nearby chunks (1)";
+					case 2: return "Nearby chunks (2)";
+					case 3: return "Sector discovery";
+					default: return "Off";
+				}
+			case RADIAL_CROSSING:
+				return value == 1 ? "One side opening" : "Walls on both sides";
+			case SEED:
+				return value == 0 ? "Random on each build" : Integer.toString(value);
+			default:
+				return Integer.toString(value);
+		}
 	}
 
 	public String commandName() {

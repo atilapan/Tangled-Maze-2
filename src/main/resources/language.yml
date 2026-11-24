@@ -21,7 +21,8 @@ help-pages:
         room-count: number of rooms attempted to be built in the maze
         room-size: maximum width of rooms in blocks (sizes are random)
         seed: a number to lock in the layout of a maze, so it always generates with the same paths. Use 0 as seed to make your maze random again.
-    template-command: 'Click Load beside a saved preset. Use /maze template create, show, load, update, or delete followed by its name.'
+    template-command: 'Use /maze template list, or /maze template <show|load|build|unbuild|status|seed|create|update|delete> <name>. Build accepts walls, hollow, floor, roof or all. Unbuild accepts all, floor or roof.'
+    seed-command: 'Show the seed used for the current maze build.'
     undo-command: Undo the last change to your maze layout like adding or cutting away a clipboard.
     build-command: Builds your maze. Type in names of blocks to build with, e.g.\n&e/maze build 5*oak_leaves 2*oak_log[axis=y] glowstone&a \nUse the flags -floor or -roof to build different parts of the maze.
     unbuild-command: Deconstructs your maze. Use the flags -floor or -roof to unbuild different parts of the maze.
@@ -35,7 +36,7 @@ infos:
     tool-switch: Switched to %tool%.
     setting-change: Set %setting% to %value%.
     setting-info: '%setting% is currently set to %value%.'
-    setting-seed-info: Use 0 as seed to make your maze random again.
+    setting-seed-info: Use 0 for a fresh seed on each build. Use /maze seed to see the seed used by the current build.
     setting-radial-crossing-info: For theta, use 0 for walls on both sides or 1 for a doorway on one side. Unbuild an existing maze before building with a new setting.
     setting-crossing-priority-info: 'For theta, set 0 to 100 percent. Higher values favor crossings between rings. The default is 90.'
     setting-e-info: 'Theta E controls how much of the maze the solution visits. Higher values favor shorter solutions. Range 0 to 100, default 50.'
@@ -43,15 +44,25 @@ infos:
     theta-no-radial-crossings: The generator could not place a walled radial crossing with this footprint and settings.
     theta-one-side-crossings: Built %count% walled radial crossings with a doorway on one side.
     theta-closed-crossings: Built %count% radial crossings with both sides walled.
-    maze-not-built: Please build the maze first (without -roof or -floor flag).
-    maze-not-editable: Cannot perform this action while your maze is built. /maze unbuild
+    maze-not-built: Build the maze walls first with /maze build.
+    maze-not-editable: Unbuild the current maze before editing its layout. Use /maze unbuild.
     maze-build: Built your maze part with %count% blocks.
-    template-list: Your maze templates
+    maze-seed: 'Current build seed: %seed%'
+    maze-part-built: 'Built maze %part%.'
+    maze-part-unbuilt: 'Restored %part%.'
+    template-active: 'Template %name% has a built maze. Seed %seed%. Use /maze template unbuild %name% to restore the area.'
+    template-not-built: 'There is no matching build or part for template %name%.'
+    template-built: 'Built %part% for %name%. Seed %seed%.'
+    template-built-parts: 'Built parts: %part%.'
+    template-unbuilt: 'Restored %part% for %name%.'
+    template-partial: 'Some parts of %name% were built. Use /maze template build %name% all to retry the remaining parts.'
+    template-settings-only: 'Loaded settings from %name% for the next build. The current build still uses its original layout.'
+    template-list: Shared maze templates
     template-empty: No templates yet. Use /maze template create <name>.
     template-created: Saved maze template %name%.
     template-updated: Updated maze template %name%.
     template-deleted: Deleted maze template %name%.
-    template-loaded: Loaded %name%. Use /maze build to generate a fresh maze.
+    template-loaded: Loaded %name%. Use /maze template build %name% or /maze build.
     template-loaded-no-maze: Loaded %name%. Select an area and use /maze start before building. Update the template to save that area.
     template-loaded-no-exits: Loaded %name%. Mark at least one opening before using /maze build.
     template-saved-selection: Includes a selection in %world%.
@@ -68,14 +79,19 @@ errors:
     template-name: Use 1 to 32 letters, digits, underscores, or hyphens, starting with a letter or digit.
     template-exists: Template %name% already exists. Use /maze template update %name%.
     template-missing: No maze template named %name%.
-    template-io: Could not read or save your maze templates. Check the server log for details.
-    template-world: Go to %world% to load this template at its saved location.
+    template-io: Could not read or save the maze templates. Check the server log for details.
+    template-world: 'The saved world %world% is not loaded. Load the world and retry.'
+    template-part: 'Choose walls, hollow, floor, roof or all when building. For unbuild, choose all, floor or roof.'
+    template-restore: 'Could not finish restoring %name%. Check the server log and retry unbuild.'
+    template-selection-required: 'Template %name% needs a saved area. Select an area in-game and update the template.'
+    template-player-selection: 'Create or update a template in-game with /maze template create or update <name>.'
+    maze-busy: 'This maze is already being changed. Wait for the build or unbuild to finish.'
     invalid-layout: '%reason%'
     missing-permission: You do not have the permission for this command.
-    clipboard-missing: No clipboard selected with the maze wand. /maze wand
-    maze-missing: No maze started yet. /maze start
+    clipboard-missing: Select an area with the maze wand. Use /maze wand to get one.
+    maze-missing: Select an area and run /maze start, or load a saved template.
     maze-wrong-world: Go to %world% to view the maze solution.
-    no-exit-missing: No exits set yet (click on the maze border).
+    no-exit-missing: Use the exit tool to mark an opening on the maze border.
     invalid-tool: 'Invalid tool ''%tool%''.'
     invalid-setting: 'Invalid setting ''%setting%''.'
     invalid-block-name: 'Invalid block name ''%block%''.'

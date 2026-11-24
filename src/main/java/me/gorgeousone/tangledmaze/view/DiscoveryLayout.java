@@ -31,6 +31,7 @@ final class DiscoveryLayout {
 	private static final int MAX_MOVEMENT = 3;
 
 	private final int minX, minZ, width, depth;
+	final int wallWidth;
 	private final int[] floor;
 	private final SectorTopology topology;
 	private final BitSet entrances;
@@ -38,6 +39,11 @@ final class DiscoveryLayout {
 	private boolean dirty;
 
 	DiscoveryLayout(int minX, int minZ, int width, int depth, int[] floor, BitSet entrances, SectorTopology topology) {
+		this(minX, minZ, width, depth, floor, entrances, topology, 1);
+	}
+
+	DiscoveryLayout(int minX, int minZ, int width, int depth, int[] floor, BitSet entrances, SectorTopology topology,
+	                int wallWidth) {
 		if (floor.length != Math.multiplyExact(width, depth) || entrances.isEmpty() || entrances.length() > floor.length) {
 			throw new IllegalArgumentException("Invalid discovery layout.");
 		}
@@ -46,11 +52,12 @@ final class DiscoveryLayout {
 		this.width = width;
 		this.depth = depth;
 		this.floor = floor;
+		this.wallWidth = wallWidth;
 		this.topology = topology;
 		this.entrances = entrances;
 	}
 
-	static DiscoveryLayout capture(MazeMap map, Vec2 entrance) throws IOException {
+	static DiscoveryLayout capture(MazeMap map, Vec2 entrance, int wallWidth) throws IOException {
 		Vec2 min = map.getMin();
 		Vec2 max = map.getMax();
 		int width = max.getX() - min.getX();
@@ -94,7 +101,7 @@ final class DiscoveryLayout {
 				}
 			}
 		}
-		return new DiscoveryLayout(min.getX(), min.getZ(), width, depth, floor, entrances, SectorTopology.capture(map, floor));
+		return new DiscoveryLayout(min.getX(), min.getZ(), width, depth, floor, entrances, SectorTopology.capture(map, floor), wallWidth);
 	}
 
 	BitSet visible(UUID player) {
@@ -112,7 +119,9 @@ final class DiscoveryLayout {
 					&& (progress.visible.get(current) || canWalk(progress.last, current)))) {
 				origin = current;
 			}
-		} else if (!region.containsColumn(x, z)) {
+		} else if (x >= minX - APPROACH_DISTANCE && x < minX + width + APPROACH_DISTANCE
+				&& z >= minZ - APPROACH_DISTANCE && z < minZ + depth + APPROACH_DISTANCE
+				&& !region.containsColumn(x, z)) {
 			origin = entranceAhead(region, x, y, z);
 		}
 
@@ -142,7 +151,7 @@ final class DiscoveryLayout {
 			return null;
 		}
 		BitSet found = topology == null ? sightlines(region, origin) : topology.revealFrom(origin, standing >= 0);
-		revealWallFaces(region, found);
+		revealWalls(region, found);
 		found.andNot(progress.visible);
 		if (found.isEmpty()) {
 			return null;
@@ -170,17 +179,46 @@ final class DiscoveryLayout {
 		return minZ + index / width;
 	}
 
-	private int index(int x, int z) {
+	int index(int x, int z) {
 		int localX = x - minX;
 		int localZ = z - minZ;
 		return localX >= 0 && localX < width && localZ >= 0 && localZ < depth ? localZ * width + localX : -1;
 	}
 
-	boolean isExteriorWall(LimitedViewRegion region, int x, int z) {
-		return !walkable(index(x, z)) && (!region.containsColumn(x - 1, z) || !region.containsColumn(x + 1, z)
-				|| !region.containsColumn(x, z - 1) || !region.containsColumn(x, z + 1));
+	BitSet exteriorWalls(LimitedViewRegion region) {
+		BitSet walls = new BitSet();
+		for (int z = minZ; z < minZ + depth; z++) {
+			for (int x = minX; x < minX + width; x++) {
+				if (walkable(index(x, z)) || !region.containsColumn(x, z)) {
+					continue;
+				}
+				for (Direction side : Direction.CARDINALS) {
+					int dx = side.getX();
+					int dz = side.getZ();
+					if (!region.containsColumn(x + dx, z + dz)) {
+						revealWallRun(region, walls, x, z, -dx, -dz);
+					}
+				}
+			}
+		}
+		return walls;
 	}
 
+	void expandSavedWalls(LimitedViewRegion region) {
+		for (Progress progress : players.values()) {
+			BitSet expanded = (BitSet) progress.visible.clone();
+			revealWalls(region, expanded);
+			if (!expanded.equals(progress.visible)) {
+				progress.visible = expanded;
+				dirty = true;
+			}
+		}
+	}
+
+	int lowestMaskedY(int x, int z) {
+		int column = index(x, z);
+		return walkable(column) ? floor[column] + 1 : SOLID;
+	}
 
 	private boolean walkable(int index) {
 		return index >= 0 && floor[index] != SOLID;
@@ -238,19 +276,26 @@ final class DiscoveryLayout {
 		return result;
 	}
 
-	private void revealWallFaces(LimitedViewRegion region, BitSet result) {
-		// Keep the real wall faces alongside each visible stretch of corridor.
+	private void revealWalls(LimitedViewRegion region, BitSet result) {
 		for (int cell = result.nextSetBit(0); cell >= 0; cell = result.nextSetBit(cell + 1)) {
 			if (walkable(cell)) {
+				int x = x(cell);
+				int z = z(cell);
 				for (Direction side : Direction.CARDINALS) {
-					int neighborX = x(cell) + side.getX();
-					int neighborZ = z(cell) + side.getZ();
-					int neighbor = index(neighborX, neighborZ);
-					if (neighbor >= 0 && !walkable(neighbor) && region.containsColumn(neighborX, neighborZ)) {
-						result.set(neighbor);
-					}
+					int dx = side.getX();
+					int dz = side.getZ();
+					revealWallRun(region, result, x + dx, z + dz, dx, dz);
 				}
 			}
+		}
+	}
+
+	private void revealWallRun(LimitedViewRegion region, BitSet result, int x, int z, int dx, int dz) {
+		for (int layer = 0; layer < wallWidth; layer++, x += dx, z += dz) {
+			if (!region.containsColumn(x, z) || walkable(index(x, z))) {
+				break;
+			}
+			result.set(index(x, z));
 		}
 	}
 
@@ -357,6 +402,10 @@ final class DiscoveryLayout {
 	}
 
 	static DiscoveryLayout decode(String encoded, int minX, int minZ, int width, int depth) throws IOException {
+		return decode(encoded, minX, minZ, width, depth, 1);
+	}
+
+	static DiscoveryLayout decode(String encoded, int minX, int minZ, int width, int depth, int wallWidth) throws IOException {
 		int[] floor = new int[Math.multiplyExact(width, depth)];
 		byte[] bytes = Base64.getDecoder().decode(encoded);
 		try (DataInputStream input = new DataInputStream(new GZIPInputStream(new ByteArrayInputStream(bytes)))) {
@@ -385,7 +434,7 @@ final class DiscoveryLayout {
 			} else if (extension != -1) {
 				throw new IOException("Invalid discovery topology.");
 			}
-			return new DiscoveryLayout(minX, minZ, width, depth, floor, BitSet.valueOf(entrances), topology);
+			return new DiscoveryLayout(minX, minZ, width, depth, floor, BitSet.valueOf(entrances), topology, wallWidth);
 		}
 	}
 

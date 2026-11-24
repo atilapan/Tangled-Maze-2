@@ -47,7 +47,7 @@ public class SettingsCommand extends ArgCommand {
 			Message.INFO_SETTING_INFO.sendTo(
 					sender,
 					new Placeholder("setting", property.textName()),
-					new Placeholder("value", currentValue));
+					new Placeholder("value", property.valueLabel(currentValue)));
 			sendSettingHelp(sender, property);
 			return;
 		}
@@ -55,7 +55,7 @@ public class SettingsCommand extends ArgCommand {
 		Message.INFO_SETTING_CHANGE.sendTo(
 				sender,
 				new Placeholder("setting", property.textName()),
-				new Placeholder("value", outputValue));
+				new Placeholder("value", property.valueLabel(outputValue)));
 		sendSettingHelp(sender, property);
 	}
 

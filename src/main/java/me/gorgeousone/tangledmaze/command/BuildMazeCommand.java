@@ -19,6 +19,7 @@ import me.gorgeousone.tangledmaze.util.text.TextException;
 import org.bukkit.command.CommandSender;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -74,11 +75,15 @@ public class BuildMazeCommand extends ArgCommand {
 
 		try {
 			setAsync(sender);
-			buildHandler.buildMaze(maze, settings, mazePart, areWallsHollow, () -> {
-				finishAsync(sender);
+			buildHandler.buildMaze(maze, settings, mazePart, areWallsHollow, sessionHandler.getLoadedTemplate(playerId), () -> {
 				if (newWalls) {
+					Message.INFO_MAZE_PART_BUILT.sendTo(sender, new Placeholder("part", "walls"));
+					Message.INFO_MAZE_SEED.sendTo(sender, new Placeholder("seed", sessionHandler.getBackup(maze).getResolvedSeed()));
 					reportCrossings(sender, sessionHandler.getBackup(maze).getMazeMap());
+				} else {
+					Message.INFO_MAZE_PART_BUILT.sendTo(sender, new Placeholder("part", mazePart.name().toLowerCase(Locale.ROOT)));
 				}
+				finishAsync(sender);
 			});
 		} catch (TextException e) {
 			e.sendTextTo(sender);

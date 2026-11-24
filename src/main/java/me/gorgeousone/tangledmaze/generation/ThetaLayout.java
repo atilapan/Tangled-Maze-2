@@ -48,6 +48,10 @@ final class ThetaLayout {
 	private final Map<Long, Edge> edges = new LinkedHashMap<>();
 
 	static void generate(MazeMap map, List<Vec2> exits, MazeSettings settings) {
+		generate(map, exits, settings, true);
+	}
+
+	static void generate(MazeMap map, List<Vec2> exits, MazeSettings settings, boolean preferSeparation) {
 		ThetaFootprint footprint = new ThetaFootprint(map, exits);
 		int seed = settings.getValue(MazeProperty.SEED);
 		Random random = seed == 0 ? new Random() : new Random(seed);
@@ -55,7 +59,7 @@ final class ThetaLayout {
 			ThetaLayout layout = new ThetaLayout(map, footprint, settings, random);
 			try {
 				int crossingLimit = attempt < 2 ? Integer.MAX_VALUE : attempt + 1 < MAX_LAYOUT_ATTEMPTS ? 1 : 0;
-				layout.plan(exits, crossingLimit);
+				layout.plan(exits, crossingLimit, preferSeparation);
 			} catch (InvalidLayoutException e) {
 				if (attempt + 1 == MAX_LAYOUT_ATTEMPTS) {
 					throw e;
@@ -85,7 +89,7 @@ final class ThetaLayout {
 		river = settings.getValue(MazeProperty.R);
 	}
 
-	private void plan(List<Vec2> exits, int crossingLimit) {
+	private void plan(List<Vec2> exits, int crossingLimit, boolean preferSeparation) {
 		double start = footprint.startRadius(wallWidth);
 		double available = footprint.outerRadius() - start;
 		// Allow a full square to move along diagonal sections of a circular band.
@@ -111,6 +115,10 @@ final class ThetaLayout {
 		}
 		createRooms();
 		selectMaze();
+		int solutions = settings.getValue(MazeProperty.SOLUTIONS);
+		if (solutions > 1) {
+			planAlternativeRoutes(solutions, preferSeparation);
+		}
 	}
 
 	private void paint() {
@@ -617,6 +625,23 @@ final class ThetaLayout {
 		for (GrowthLink link : best) {
 			reserveConnection(link.edge, link.columns);
 		}
+	}
+
+	private void planAlternativeRoutes(int requested, boolean preferSeparation) {
+		SolutionRoutes<ColumnPaths.Section> routes = MazeSolver.columnRoutes(paths);
+		routes.begin(requested);
+		List<Edge> candidates = new ArrayList<>(edges.values());
+		Collections.shuffle(candidates, random);
+		if (requested == 2 && preferSeparation) {
+			routes.prioritizeSeparation(candidates, edge -> edge.a.section, edge -> edge.b.section, 1);
+		}
+		for (Edge edge : candidates) {
+			if (routes.reached(requested)) {
+				break;
+			}
+			routes.tryOpening(edge.a.section, edge.b.section, requested, () -> planOpening(edge));
+		}
+		routes.require(requested);
 	}
 
 	private void resetGrowth() {

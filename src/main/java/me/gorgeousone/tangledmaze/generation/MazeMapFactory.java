@@ -25,24 +25,32 @@ public class MazeMapFactory {
 
 	static {
 		LAYOUTS.put(MazeType.GRID, MazeMapFactory::createPaths);
-		LAYOUTS.put(MazeType.THETA, (map, exits, settings, minY) -> ThetaLayout.generate(map, exits, settings));
+		LAYOUTS.put(MazeType.THETA, (map, exits, settings, minY, preferSeparation) -> ThetaLayout.generate(map, exits, settings, preferSeparation));
 	}
 
 	@FunctionalInterface
 	private interface LayoutGenerator {
-		void generate(MazeMap map, List<Vec2> exits, MazeSettings settings, int worldMinY);
+		void generate(MazeMap map, List<Vec2> exits, MazeSettings settings, int worldMinY, boolean preferSeparation);
 	}
 	
 	/**
 	 * Generates a maze map with
 	 */
 	public static MazeMap createMazeMapOf(Clip maze, MazeSettings settings, int worldMinY) {
+		return createMazeMapOf(maze, settings, worldMinY, true);
+	}
+
+	public static MazeMap createMazeMapOf(Clip maze, MazeSettings settings, int worldMinY, boolean preferSeparation) {
 		Map.Entry<Vec2, Vec2> clipBounds = calculateClipBounds(maze);
 		MazeMap map = new MazeMap(maze.getWorld(), clipBounds.getKey(), clipBounds.getValue(), worldMinY);
 		copyMazeOntoMazeMap(maze, map);
 		
+		if (settings.getValue(MazeProperty.SOLUTIONS) > 1 && maze.getExits().size() != 2) {
+			throw new InvalidLayoutException("Mark exactly two openings to generate multiple solutions.");
+		}
 		TerrainEditor.levelOffSpikes(map);
-		LAYOUTS.get(maze.getMazeType()).generate(map, maze.getExits(), settings, BlockUtil.getWorldMinHeight(maze.getWorld()));
+		LAYOUTS.get(maze.getMazeType()).generate(map, maze.getExits(), settings,
+				BlockUtil.getWorldMinHeight(maze.getWorld()), preferSeparation);
 		map.flip();
 		TerrainEditor.cleanWallEdges(map);
 		return map;
@@ -96,6 +104,11 @@ public class MazeMapFactory {
 	 * Saves grid map and path trees in maze map.
 	 */
 	public static void createPaths(MazeMap mazeMap, List<Vec2> exits, MazeSettings settings, int worldMinY) {
+		createPaths(mazeMap, exits, settings, worldMinY, true);
+	}
+
+	private static void createPaths(MazeMap mazeMap, List<Vec2> exits, MazeSettings settings, int worldMinY,
+	                                boolean preferSeparation) {
 		GridMap gridMap = new GridMap(
 				mazeMap.getMin(),
 				mazeMap.getMax(),
@@ -115,6 +128,10 @@ public class MazeMapFactory {
 		mazeMap.setGridMap(gridMap);
 		RoomGen.genRooms(gridMap, settings);
 		PathGen.genPaths(gridMap, settings.getValue(MazeProperty.CURLINESS), settings.getValue(MazeProperty.SEED));
+		int solutions = settings.getValue(MazeProperty.SOLUTIONS);
+		if (solutions > 1) {
+			GridAlternatives.carve(gridMap, solutions, settings.getValue(MazeProperty.SEED), preferSeparation);
+		}
 		copyPathsOntoMazeMap(gridMap, mazeMap);
 	}
 	

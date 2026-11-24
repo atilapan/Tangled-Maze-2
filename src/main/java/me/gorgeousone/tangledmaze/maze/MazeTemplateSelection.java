@@ -58,6 +58,27 @@ public final class MazeTemplateSelection {
 		return worldName;
 	}
 
+	public List<String> coordinateLore() {
+		int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE;
+		int maxX = Integer.MIN_VALUE, maxY = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
+		for (Map.Entry<Vec2, Integer> column : columns.entrySet()) {
+			Vec2 point = column.getKey();
+			minX = Math.min(minX, point.getX());
+			minY = Math.min(minY, column.getValue());
+			minZ = Math.min(minZ, point.getZ());
+			maxX = Math.max(maxX, point.getX());
+			maxY = Math.max(maxY, column.getValue());
+			maxZ = Math.max(maxZ, point.getZ());
+		}
+		List<String> lore = new ArrayList<>();
+		lore.add("World " + worldName);
+		lore.add("X " + minX + " to " + maxX);
+		lore.add("Y " + minY + " to " + maxY);
+		lore.add("Z " + minZ + " to " + maxZ);
+		return lore;
+	}
+
+
 	public Clip restore(UUID owner, World world) {
 		if (!worldId.equals(world.getUID())) {
 			throw new IllegalArgumentException("World does not match the saved maze selection.");

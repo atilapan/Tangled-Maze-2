@@ -64,21 +64,11 @@ public final class MazeTemplate {
 	}
 
 	private static MazeSettings copy(MazeSettings source) {
-		MazeSettings copied = new MazeSettings();
-		copied.setLimitedViewMaskBlock(source.getLimitedViewMaskBlock());
-		for (MazeProperty property : MazeProperty.values()) {
-			copied.setValue(property, property == MazeProperty.SEED ? 0 : source.getValue(property));
-		}
-		for (MazePart part : MazePart.values()) {
-			BlockPalette palette = source.getPalette(part);
-			if (palette != null && palette.size() > 0) {
-				BlockPalette blocks = new BlockPalette();
-				palette.getAllBlocks().forEach(entry -> blocks.addBlock(entry.getKey().clone(), entry.getValue()));
-				copied.setPalette(part, blocks);
-			}
-		}
+		MazeSettings copied = source.copy();
+		copied.setValue(MazeProperty.SEED, 0);
 		return copied;
 	}
+
 
 	void writeTo(ConfigurationSection section) throws IOException {
 		if (selection != null) {

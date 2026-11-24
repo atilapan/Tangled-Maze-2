@@ -139,17 +139,20 @@ public class RenderHandler implements Listener {
 	@EventHandler
 	public void onMazeStart(MazeStartEvent event) {
 		Clip maze = event.getMaze();
-		
-		if (!isPlayer(maze.getOwnerId())) {
+		UUID viewer = event.getViewer();
+		Player player = Bukkit.getPlayer(viewer);
+		if (player == null) {
 			return;
 		}
-		createRenderIfAbsent(maze.getOwnerId());
-		RenderSession session = getPlayerRender(maze.getOwnerId());
-		
+		createRenderIfAbsent(viewer);
+		RenderSession session = getPlayerRender(viewer);
+		session.removeLayer(MAZE_SOLUTION_LAYER, false);
 		session.removeLayer(MAZE_EXIT_LAYER, false);
 		session.removeLayer(MAZE_MAIN_EXIT_LAYER, false);
 		session.removeLayer(MAZE_BORDER_LAYER, true);
-		displayMaze(session, maze);
+		if (maze.getWorld().equals(player.getWorld())) {
+			displayMaze(session, maze);
+		}
 	}
 	
 	/**

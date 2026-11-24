@@ -35,6 +35,9 @@ class DiscoveryLayoutTest {
 		assertTrue(first.get(index(4, 4)));
 		assertFalse(first.get(index(4, 5)));
 		assertNull(layout.visible(UUID.randomUUID()));
+		LimitedViewRegion.Mask unexplored = new LimitedViewRegion.Mask(region, null);
+		assertFalse(unexplored.contains(4, 64, 3));
+		assertTrue(unexplored.contains(4, 65, 3));
 
 		LimitedViewRegion.Mask mask = new LimitedViewRegion.Mask(region, layout.visible(player));
 		assertFalse(mask.contains(9, 65, 3));
@@ -190,7 +193,7 @@ class DiscoveryLayoutTest {
 		for (int x = 2; x <= 10; x++) {
 			map.setType(new Vec2(x, 5), AreaType.PATH);
 		}
-		return DiscoveryLayout.capture(map, new Vec2(0, 3));
+		return DiscoveryLayout.capture(map, new Vec2(0, 3), 1);
 	}
 
 	private static LimitedViewRegion region(DiscoveryLayout layout) {

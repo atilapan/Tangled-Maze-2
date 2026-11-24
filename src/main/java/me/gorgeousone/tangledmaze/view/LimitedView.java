@@ -1,6 +1,8 @@
 package me.gorgeousone.tangledmaze.view;
 
+import me.gorgeousone.tangledmaze.clip.Clip;
 import me.gorgeousone.tangledmaze.generation.MazeMap;
+import me.gorgeousone.tangledmaze.maze.MazeBackup;
 import me.gorgeousone.tangledmaze.maze.MazeProperty;
 import me.gorgeousone.tangledmaze.maze.MazeSettings;
 import me.gorgeousone.tangledmaze.util.BlockVec;
@@ -11,6 +13,8 @@ import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
+import org.bukkit.block.BlockState;
+import org.bukkit.block.TileState;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -28,11 +32,13 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -48,13 +54,18 @@ import java.util.logging.Level;
 public final class LimitedView implements Listener {
 	private static final String BYPASS_PERMISSION = "tangledmaze.limitedview.bypass";
 	private static final int REFRESHES_PER_TICK = 32;
+	private static final int DISCOVERY_BATCH_SIZE = 128;
+	private static final int DISCOVERY_BLOCKS_PER_TICK = 1024;
+	private static final long REFRESH_BUDGET_NANOS = 2_000_000L;
+	private static final int LEGACY_DISCOVERY_WALL_WIDTH = 3;
 	private final JavaPlugin plugin;
 	private final Path file;
 	private final Map<String, LimitedViewRegion> regions = new LinkedHashMap<>();
 	private final Map<UUID, LimitedViewPosition> viewers = new ConcurrentHashMap<>();
 	private final ConcurrentLinkedQueue<PendingChunk> unknownWorldChunks = new ConcurrentLinkedQueue<>();
 	private final Map<UUID, Set<Long>> refreshes = new LinkedHashMap<>();
-	private final Map<UUID, Set<Long>> discoveryRefreshes = new LinkedHashMap<>();
+	private final ArrayDeque<DiscoveryRefresh> discoveryRefreshes = new ArrayDeque<>();
+	private final Set<UUID> discoveryReset = new HashSet<>();
 	private volatile Map<UUID, List<LimitedViewRegion>> regionsByWorld = Collections.emptyMap();
 	private BukkitTask refreshTask;
 	private Transport transport;
@@ -110,7 +121,7 @@ public final class LimitedView implements Listener {
 		return regions.containsKey(key(map));
 	}
 
-	public void protect(MazeMap map, MazeSettings settings, Collection<BlockVec> blocks, Vec2 entrance,
+	public void protect(Clip maze, MazeMap map, MazeSettings settings, Collection<BlockVec> blocks, Vec2 entrance,
 	                    boolean newBuild) throws IOException {
 		World world = map.getWorld();
 		Vec2 min = map.getMin();
@@ -123,13 +134,18 @@ public final class LimitedView implements Listener {
 		int floorMax = world.getMinHeight();
 		BitSet footprint = previous == null ? null : previous.copyFootprint();
 		boolean captureFootprint = footprint == null;
+		boolean captureFloors = previous == null || !previous.hasFloorProfile();
+		int[] columnMinY = captureFloors
+				? LimitedViewRegion.captureFloorProfile(maze, min.getX(), min.getZ(), max.getX() - 1, max.getZ() - 1)
+				: previous.columnMinY;
 		if (captureFootprint) {
+			footprint = new BitSet(columnMinY.length);
 			int width = max.getX() - min.getX();
-			footprint = new BitSet();
 			for (int z = min.getZ(); z < max.getZ(); z++) {
 				for (int x = min.getX(); x < max.getX(); x++) {
-					if (map.getType(x, z) != null) {
-						footprint.set((z - min.getZ()) * width + x - min.getX());
+					int index = (z - min.getZ()) * width + x - min.getX();
+					if (columnMinY[index] != Integer.MAX_VALUE && map.getType(x, z) != null) {
+						footprint.set(index);
 						floorMin = Math.min(floorMin, map.getY(x, z));
 						floorMax = Math.max(floorMax, map.getY(x, z));
 					}
@@ -137,11 +153,10 @@ public final class LimitedView implements Listener {
 			}
 		}
 		if (previous == null) {
-			minY = floorMin;
+			minY = floorMin + 1;
 			maxY = Math.max(floorMax + 2, maxY);
 		}
 		for (BlockVec block : blocks) {
-			minY = Math.min(minY, block.getY());
 			maxY = Math.max(maxY, block.getY());
 		}
 		int radius = previous == null ? settings.getValue(MazeProperty.LIMITED_VIEW) : previous.radius;
@@ -150,15 +165,15 @@ public final class LimitedView implements Listener {
 			throw new IOException("The limited-view mask needs a supported solid, opaque block.");
 		}
 		DiscoveryLayout discovery = previous == null
-				? (radius == DiscoveryLayout.MODE ? DiscoveryLayout.capture(map, entrance) : null)
+				? (radius == DiscoveryLayout.MODE ? DiscoveryLayout.capture(map, entrance, settings.getValue(MazeProperty.WALL_WIDTH)) : null)
 				: previous.discovery;
 		// Keep the reveal band tied to the maze floor even when a roof is added later.
 		int minPlayerY = previous == null ? floorMin - 1 : previous.minPlayerY;
 		int maxPlayerY = previous == null ? Math.max(floorMax + 3, maxY) : previous.maxPlayerY;
 		LimitedViewRegion region = new LimitedViewRegion(world.getUID(), min.getX(), Math.max(world.getMinHeight(), minY),
 				min.getZ(), max.getX() - 1, Math.min(world.getMaxHeight() - 1, maxY), max.getZ() - 1,
-				minPlayerY, maxPlayerY, radius, footprint, maskBlock, discovery);
-		if (previous != null && !captureFootprint && previous.minY == region.minY && previous.maxY == region.maxY) {
+				minPlayerY, maxPlayerY, radius, footprint, maskBlock, discovery, columnMinY);
+		if (previous != null && !captureFootprint && !captureFloors && previous.minY == region.minY && previous.maxY == region.maxY) {
 			return;
 		}
 		for (LimitedViewRegion other : regions.values()) {
@@ -173,21 +188,52 @@ public final class LimitedView implements Listener {
 		queueRegion(region);
 	}
 
-	public void remove(MazeMap map) {
-		LimitedViewRegion removed = regions.get(key(map));
+	/** Upgrades existing masks from the saved build without resetting discovery progress. */
+	public void restoreFloorProfiles(Collection<MazeBackup> backups) throws IOException {
+		Map<String, LimitedViewRegion> upgraded = new LinkedHashMap<>();
+		for (MazeBackup backup : backups) {
+			Clip maze = backup.getMaze();
+			LimitedViewRegion region = regions.get(key(maze));
+			if (region == null || region.hasFloorProfile()) {
+				continue;
+			}
+			int[] floors = LimitedViewRegion.captureFloorProfile(maze, region.minX, region.minZ, region.maxX, region.maxZ);
+			upgraded.put(region.key(), region.withFloorProfile(floors));
+		}
+		if (!upgraded.isEmpty()) {
+			Map<String, LimitedViewRegion> updated = new LinkedHashMap<>(regions);
+			updated.putAll(upgraded);
+			save(updated);
+			publish(updated);
+			upgraded.values().forEach(this::queueRegion);
+		}
+	}
+
+	private static String key(Clip clip) {
+		int minX = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE;
+		int maxX = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
+		for (Vec2 point : clip.getFill().keySet()) {
+			minX = Math.min(minX, point.getX());
+			minZ = Math.min(minZ, point.getZ());
+			maxX = Math.max(maxX, point.getX());
+			maxZ = Math.max(maxZ, point.getZ());
+		}
+		return clip.getWorld().getUID() + "_" + minX + "_" + minZ + "_" + maxX + "_" + maxZ;
+	}
+
+	public void remove(Clip clip) throws IOException {
+		String key = key(clip);
+		LimitedViewRegion removed = regions.get(key);
 		if (removed == null) {
 			return;
 		}
 		Map<String, LimitedViewRegion> updated = new LinkedHashMap<>(regions);
-		updated.remove(removed.key());
-		try {
-			save(updated);
-			publish(updated);
-			queueRegion(removed);
-		} catch (IOException ex) {
-			plugin.getLogger().log(Level.SEVERE, "Could not remove the old limited-view mask from limited-view.yml.", ex);
-		}
+		updated.remove(key);
+		save(updated);
+		publish(updated);
+		queueRegion(removed);
 	}
+
 
 	private static String key(MazeMap map) {
 		Vec2 min = map.getMin();
@@ -218,7 +264,11 @@ public final class LimitedView implements Listener {
 				if (geometry == null) {
 					throw new IOException("Missing discovery geometry for " + key);
 				}
-				discovery = DiscoveryLayout.decode(geometry, minX, minZ, maxX - minX + 1, maxZ - minZ + 1);
+				int wallWidth = entry.getInt("wall-width", LEGACY_DISCOVERY_WALL_WIDTH);
+				if (wallWidth < 1 || wallWidth > MazeProperty.WALL_WIDTH.getMax()) {
+					throw new IOException("Invalid discovery wall width for " + key);
+				}
+				discovery = DiscoveryLayout.decode(geometry, minX, minZ, maxX - minX + 1, maxZ - minZ + 1, wallWidth);
 				ConfigurationSection progress = entry.getConfigurationSection("discovery-progress");
 				if (progress != null) {
 					for (String id : progress.getKeys(false)) {
@@ -229,7 +279,11 @@ public final class LimitedView implements Listener {
 			LimitedViewRegion region = new LimitedViewRegion(UUID.fromString(entry.getString("world")),
 					minX, number(entry, "min-y"), minZ, maxX, number(entry, "max-y"), maxZ,
 					number(entry, "min-player-y"), number(entry, "max-player-y"), mode,
-					LimitedViewRegion.decodeFootprint(entry.getString("footprint")), readMaskBlock(entry), discovery);
+					LimitedViewRegion.decodeFootprint(entry.getString("footprint")), readMaskBlock(entry), discovery,
+					LimitedViewRegion.decodeFloorProfile(entry.getString("column-min-y"), maxX - minX + 1, maxZ - minZ + 1));
+			if (discovery != null && !entry.contains("wall-width")) {
+				discovery.expandSavedWalls(region);
+			}
 			loaded.put(region.key(), region);
 		}
 		publish(loaded);
@@ -270,8 +324,10 @@ public final class LimitedView implements Listener {
 			entry.set("max-player-y", region.maxPlayerY);
 			entry.set("radius", region.radius);
 			entry.set("footprint", region.encodeFootprint());
+			entry.set("column-min-y", region.encodeFloorProfile());
 			entry.set("mask-block", region.maskBlock.name());
 			if (region.discovery != null) {
+				entry.set("wall-width", region.discovery.wallWidth);
 				entry.set("discovery-layout", region.discovery.encode());
 				ConfigurationSection progress = entry.createSection("discovery-progress");
 				region.discovery.encodeProgress().forEach((id, state) -> progress.set(id.toString(), state));
@@ -299,6 +355,7 @@ public final class LimitedView implements Listener {
 		regions.clear();
 		regions.putAll(updated);
 		regionsByWorld = index;
+		discoveryReset.addAll(viewers.keySet());
 	}
 
 	boolean hasRegions(UUID world) {
@@ -352,6 +409,7 @@ public final class LimitedView implements Listener {
 	}
 
 	private void forgetDiscoveryPosition(UUID player) {
+		discoveryReset.add(player);
 		for (LimitedViewRegion region : regions.values()) {
 			if (region.discovery != null) {
 				region.discovery.forgetPosition(player);
@@ -359,7 +417,10 @@ public final class LimitedView implements Listener {
 		}
 	}
 
-	private void updateDiscovery(UUID player, Location loc, LimitedViewPosition current, LimitedViewPosition previous) {
+	private void updateDiscovery(UUID player, LimitedViewPosition current, LimitedViewPosition previous) {
+		if (!discoveryReset.remove(player) && current.sameBlock(previous)) {
+			return;
+		}
 		for (LimitedViewRegion region : regionsByWorld.getOrDefault(current.world, Collections.emptyList())) {
 			DiscoveryLayout layout = region.discovery;
 			if (layout == null) {
@@ -372,12 +433,9 @@ public final class LimitedView implements Listener {
 				layout.forgetPosition(player);
 				continue;
 			}
-			BitSet found = layout.discover(region, player, loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
+			BitSet found = layout.discover(region, player, current.x, current.y, current.z);
 			if (found != null) {
-				queueDiscovery(current.world, current.chunkX, current.chunkZ);
-				for (int index = found.nextSetBit(0); index >= 0; index = found.nextSetBit(index + 1)) {
-					queueDiscovery(current.world, layout.x(index) >> 4, layout.z(index) >> 4);
-				}
+				discoveryRefreshes.addLast(new DiscoveryRefresh(player, region, found, current.chunkX, current.chunkZ));
 			}
 		}
 	}
@@ -396,7 +454,7 @@ public final class LimitedView implements Listener {
 					loc.getBlockY(), loc.getBlockZ(), player.getGameMode() == GameMode.SPECTATOR,
 					player.hasPermission(BYPASS_PERMISSION));
 			LimitedViewPosition previous = viewers.put(id, current);
-			updateDiscovery(id, loc, current, previous);
+			updateDiscovery(id, current, previous);
 			boolean sameWorld = previous != null && current.world.equals(previous.world);
 			boolean wasBypassing = sameWorld && previous.bypass;
 			if (current.bypass != wasBypassing) {
@@ -411,6 +469,7 @@ public final class LimitedView implements Listener {
 			}
 		}
 		viewers.keySet().retainAll(online);
+		discoveryReset.retainAll(online);
 		for (PendingChunk chunk; (chunk = unknownWorldChunks.poll()) != null; ) {
 			LimitedViewPosition viewer = viewers.get(chunk.player);
 			if (viewer != null) {
@@ -418,17 +477,21 @@ public final class LimitedView implements Listener {
 			}
 		}
 
-		int remaining = refreshChunks(discoveryRefreshes, REFRESHES_PER_TICK);
-		refreshChunks(refreshes, remaining);
+		long deadline = System.nanoTime() + REFRESH_BUDGET_NANOS;
+		// Process one full refresh first when a maze changes or needs a visibility reset.
+		int remaining = refreshes.isEmpty() ? REFRESHES_PER_TICK
+				: REFRESHES_PER_TICK - 1 + refreshChunks(refreshes, 1, deadline);
+		sendDiscoveryChanges(deadline);
+		refreshChunks(refreshes, remaining, deadline);
 	}
 
-	private int refreshChunks(Map<UUID, Set<Long>> pending, int budget) {
+	private int refreshChunks(Map<UUID, Set<Long>> pending, int budget, long deadline) {
 		Iterator<Map.Entry<UUID, Set<Long>>> worlds = pending.entrySet().iterator();
-		while (worlds.hasNext() && budget > 0) {
+		while (worlds.hasNext() && budget > 0 && System.nanoTime() - deadline < 0) {
 			Map.Entry<UUID, Set<Long>> entry = worlds.next();
 			World world = Bukkit.getWorld(entry.getKey());
 			Iterator<Long> chunks = entry.getValue().iterator();
-			while (chunks.hasNext() && budget > 0) {
+			while (chunks.hasNext() && budget > 0 && System.nanoTime() - deadline < 0) {
 				long key = chunks.next();
 				chunks.remove();
 				int x = (int) (key >> 32);
@@ -471,23 +534,63 @@ public final class LimitedView implements Listener {
 		}
 	}
 
-	private void queueDiscovery(UUID world, int x, int z) {
-		long chunk = chunkKey(x, z);
-		Set<Long> pending = refreshes.get(world);
-		if (pending != null) {
-			pending.remove(chunk);
+	private void sendDiscoveryChanges(long deadline) {
+		int blocksRemaining = DISCOVERY_BLOCKS_PER_TICK;
+		while (!discoveryRefreshes.isEmpty() && blocksRemaining > 0 && System.nanoTime() - deadline < 0) {
+			DiscoveryRefresh change = discoveryRefreshes.removeFirst();
+			Player player = Bukkit.getPlayer(change.player);
+			LimitedViewPosition viewer = viewers.get(change.player);
+			if (player == null || viewer == null || viewer.spectator || viewer.bypass
+					|| !change.region.world.equals(viewer.world) || regions.get(change.region.key()) != change.region) {
+				continue;
+			}
+
+			World world = player.getWorld();
+			if (!change.region.world.equals(world.getUID())) {
+				continue;
+			}
+			int distance = player.getClientViewDistance() + 1;
+			long lastChunk = Long.MIN_VALUE;
+			Chunk chunk = null;
+			List<BlockState> blocks = new ArrayList<>(DISCOVERY_BATCH_SIZE);
+			while (change.hasMore() && blocksRemaining > 0 && blocks.size() < DISCOVERY_BATCH_SIZE
+					&& System.nanoTime() - deadline < 0) {
+				int x = change.x();
+				int z = change.z();
+				int chunkX = x >> 4;
+				int chunkZ = z >> 4;
+				long key = chunkKey(chunkX, chunkZ);
+				if (key != lastChunk) {
+					lastChunk = key;
+					chunk = Math.abs(chunkX - viewer.chunkX) <= distance && Math.abs(chunkZ - viewer.chunkZ) <= distance
+							&& world.isChunkLoaded(chunkX, chunkZ) ? world.getChunkAt(chunkX, chunkZ) : null;
+				}
+				if (chunk == null) {
+					// A later chunk packet already uses the published discovery state.
+					change.nextColumn();
+					continue;
+				}
+				BlockState state = chunk.getBlock(x & 15, change.y(), z & 15).getState();
+				blocks.add(state);
+				if (state instanceof TileState) {
+					// A full refresh also resends the block entity data.
+					queue(viewer.world, chunkX, chunkZ);
+				}
+				blocksRemaining--;
+				change.advance();
+			}
+			if (!blocks.isEmpty()) {
+				player.sendBlockChanges(blocks, false);
+			}
+			if (change.hasMore()) {
+				discoveryRefreshes.addLast(change);
+			}
 		}
-		discoveryRefreshes.computeIfAbsent(world, id -> new LinkedHashSet<>()).add(chunk);
 	}
 
 	private void queue(UUID world, int x, int z) {
-		long chunk = chunkKey(x, z);
-		Set<Long> priority = discoveryRefreshes.get(world);
-		if (priority == null || !priority.contains(chunk)) {
-			refreshes.computeIfAbsent(world, id -> new LinkedHashSet<>()).add(chunk);
-		}
+		refreshes.computeIfAbsent(world, id -> new LinkedHashSet<>()).add(chunkKey(x, z));
 	}
-
 	private static long chunkKey(int x, int z) {
 		return ((long) x << 32) | (z & 0xffffffffL);
 	}

@@ -3,9 +3,12 @@ package me.gorgeousone.tangledmaze.cmdframework.command;
 import me.gorgeousone.tangledmaze.data.Message;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
+import org.bukkit.block.Block;
+import org.bukkit.command.BlockCommandSender;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedList;
@@ -142,10 +145,18 @@ public abstract class BaseCommand {
 	}
 	
 	/**
-	 * @return player's UUID if sender is a player, pre-generated UUID for console commands and command blocks
+	 * @return player UUID, command block identity, or shared console ID
 	 */
 	public static UUID getSenderId(CommandSender sender) {
-		return sender instanceof Player ? ((Player) sender).getUniqueId() : CONSOLE_ID;
+		if (sender instanceof Player) {
+			return ((Player) sender).getUniqueId();
+		}
+		if (sender instanceof BlockCommandSender) {
+			Block block = ((BlockCommandSender) sender).getBlock();
+			String key = block.getWorld().getUID() + ":" + block.getX() + ":" + block.getY() + ":" + block.getZ();
+			return UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8));
+		}
+		return CONSOLE_ID;
 	}
 	
 	public static CommandSender getSender(UUID senderId) {
